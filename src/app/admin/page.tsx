@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { FounderOutreach } from "@/components/founder-outreach";
 import { founderOutreachEnabled } from "@/lib/founder-message";
+import { encouragementFlag } from "@/lib/encouragement-flags";
 import { effectiveDay } from "@/lib/core";
 import { AdminLogin, VideoForm } from "@/components/admin-forms";
 import { PageShell } from "@/components/page-shell";
@@ -46,7 +47,7 @@ export default async function AdminPage() {
 
   const enabled = founderOutreachEnabled();
   const [roster, planned] = enabled ? await Promise.all([
-    supabase.from("enrollments").select("id,status,start_date,offset_days,users!inner(first_name,phone,timezone)")
+    supabase.from("enrollments").select("id,status,start_date,offset_days,users!inner(first_name,phone,timezone),check_ins(day_number,won)")
       .in("status", ["active","scheduled"]).not("users.sms_consent_at","is",null)
       .is("users.sms_opted_out_at",null).order("id").limit(500),
     supabase.from("founder_messages").select("send_date,scope_key,note,youtube_id").gte("send_date",today)
@@ -54,9 +55,11 @@ export default async function AdminPage() {
   ]) : [null,null];
   const rosterRows = (roster?.data ?? []).map(r => {
     const user = (Array.isArray(r.users) ? r.users[0] : r.users) as { first_name: string | null; phone: string; timezone: string } | undefined;
+    const day = Math.max(0, Math.min(30,effectiveDay({ start_date: r.start_date, offset_days: r.offset_days },localNow(new Date(),user?.timezone ?? "America/Chicago").date)));
     return {
+      flag: encouragementFlag(day, r.check_ins ?? []),
       id: r.id as string, name: user?.first_name || "Participant", phoneEnd: user?.phone.slice(-4) ?? "",
-      status: r.status as string, day: Math.max(0, Math.min(30,effectiveDay({ start_date: r.start_date, offset_days: r.offset_days },localNow(new Date(),user?.timezone ?? "America/Chicago").date))),
+      status: r.status as string, day,
     };
   });
   const rows = enrollments.data ?? [];

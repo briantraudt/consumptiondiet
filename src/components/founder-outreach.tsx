@@ -1,8 +1,9 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-type Participant = { id: string; name: string; phoneEnd: string; status: string; day: number };
+type Participant = { id: string; name: string; phoneEnd: string; status: string; day: number; flag: string | null };
 type Planned = { send_date: string; scope_key: string; note: string | null; youtube_id: string | null };
 const field = "min-h-12 w-full rounded-sm border border-white/20 bg-white px-3 text-[#061f34] focus:outline-none focus:ring-2 focus:ring-[#4aa23a]";
 const button = "min-h-12 rounded-sm bg-[#2f7d24] px-5 font-semibold text-white disabled:opacity-50";
@@ -77,10 +78,10 @@ export function FounderOutreach({ today, tomorrow, participants, planned }: { to
           {planned.map(item => <li className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm" key={item.send_date + item.scope_key}><div><strong>{item.send_date} · {item.scope_key === "all" ? "Everyone" : participants.find(p => p.id === item.scope_key)?.name ?? "Individual"}</strong><p className="text-white/75">{item.note || "Video only"}{item.note && item.youtube_id ? " · Video" : ""}</p></div><button className="min-h-11 underline" type="button" onClick={() => edit(item)}>Edit</button></li>)}
         </ul>}
       </div>
-      <div><h3 className="text-lg font-semibold">Participants</h3>
+      <div><h3 className="text-lg font-semibold">Participants</h3><p className="mt-2 text-sm text-white/75">{participants.filter(p=>p.flag).length} may appreciate encouragement. Flags reflect check-ins only, not health or urgency.</p>
         <label className="mt-3 grid gap-2 text-sm">Find a participant<input className={field} value={search} onChange={e => setSearch(e.target.value)} placeholder="Name or last four digits" /></label>
         <ul className="mt-3 divide-y divide-white/10">
-          {participants.filter(p => (p.name + " " + p.phoneEnd).toLowerCase().includes(search.toLowerCase())).map(p => <li key={p.id} className="flex items-center justify-between gap-3 py-3 text-sm"><div><strong>{p.name} · {p.phoneEnd}</strong><p className="text-white/70">{p.status} · Day {p.day}</p></div><button type="button" className="min-h-11 underline" onClick={() => {setScope(p.id);setConfirmed(false);document.getElementById("founder-heading")?.scrollIntoView({block:"start"});}}>Encourage</button></li>)}
+          {participants.filter(p => (p.name + " " + p.phoneEnd).toLowerCase().includes(search.toLowerCase())).sort((a,b)=>Number(Boolean(b.flag))-Number(Boolean(a.flag))).map(p => <li key={p.id} className="flex items-center justify-between gap-3 py-3 text-sm"><div><strong>{p.name} · {p.phoneEnd}</strong><p className="text-white/70">{p.status} · Day {p.day}</p>{p.flag && <p className="text-sm text-amber-200">{p.flag}</p>}</div><div className="flex flex-wrap gap-3"><Link className="inline-flex min-h-11 items-center underline" href={"/admin/participant/"+p.id}>Conversation</Link><button type="button" className="min-h-11 underline" onClick={() => {setScope(p.id);setConfirmed(false);document.getElementById("founder-heading")?.scrollIntoView({block:"start"});}}>Encourage</button></div></li>)}
         </ul>
         {!participants.length && <p className="mt-3 text-sm text-white/70">No eligible participants in the roster.</p>}
       </div>
