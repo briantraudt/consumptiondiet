@@ -1,4 +1,4 @@
--- Draft for local review and Supabase CLI migration generation; do not apply directly to production.
+-- Draft for reviewed Supabase migration; validate against isolated Postgres before release.
 create table public.founder_messages (
   send_date date not null,
   scope_key text not null,
@@ -11,15 +11,7 @@ create table public.founder_messages (
          (enrollment_id is not null and scope_key = enrollment_id::text)),
   check (note is not null or youtube_id is not null or video_path is not null),
   check (youtube_id is null or video_path is null),
-  check (video_path is null or video_path ~ '^[0-9a-f]{32}\.(mp4|mov|webm)
-  check (note is null or char_length(note) between 1 and 100),
-  check (youtube_id is null or youtube_id ~ '^[A-Za-z0-9_-]{11}$')
-);
-alter table public.founder_messages enable row level security;
-revoke all on public.founder_messages from public, anon, authenticated;
-grant select, insert, update, delete on public.founder_messages to service_role;
-create index founder_messages_enrollment_idx on public.founder_messages(enrollment_id);
-),
+  check (video_path is null or video_path ~ '^[0-9a-f]{32}[.](mp4|mov|webm)$'),
   check (note is null or char_length(note) between 1 and 100),
   check (youtube_id is null or youtube_id ~ '^[A-Za-z0-9_-]{11}$')
 );
