@@ -21,6 +21,11 @@ const DEFAULTS: Record<string, () => Row> = {
   scheduled_sends: () => ({}),
   videos: () => ({}),
   prompts: () => ({}),
+  founder_extra_consent: () => ({}),
+  founder_extra_sends: () => ({state:"reserved"}),
+  founder_messages: () => ({}),
+  founder_video_access: () => ({}),
+  founder_video_verifications: () => ({approved_at:null}),
 };
 
 const UNIQUE: Record<string, string[][]> = {
@@ -29,11 +34,17 @@ const UNIQUE: Record<string, string[][]> = {
   messages: [["twilio_sid"]],
   check_ins: [["enrollment_id", "day"]],
   scheduled_sends: [["enrollment_id", "kind", "send_date"]],
+  founder_extra_consent: [["user_id"]],
+  founder_extra_sends: [["enrollment_id","send_date"]],
+  founder_messages: [["send_date","scope_key"]],
+  founder_video_access: [["token_hash"]],
+  founder_video_verifications: [["nonce_hash"],["code"]],
 };
 
 export class FakeDb {
   tables: Record<string, Row[]> = {
     users: [], enrollments: [], partners: [], messages: [], check_ins: [], scheduled_sends: [], videos: [], prompts: [],
+    founder_extra_consent:[],founder_extra_sends:[],founder_messages:[],founder_video_access:[],founder_video_verifications:[],
   };
   now = new Date("2027-01-01T00:00:00Z");
   private nextId = 1;
@@ -76,9 +87,10 @@ export class FakeDb {
     if (table === "users") {
       cascade("enrollments", "user_id");
       cascade("messages", "user_id");
+      cascade("founder_extra_consent","user_id");
     }
     if (table === "enrollments") {
-      for (const child of ["partners", "check_ins", "scheduled_sends", "messages"]) cascade(child, "enrollment_id");
+      for (const child of ["partners", "check_ins", "scheduled_sends", "messages","founder_messages","founder_video_access","founder_video_verifications","founder_extra_sends"]) cascade(child, "enrollment_id");
     }
   }
 }
@@ -91,6 +103,7 @@ class Query implements PromiseLike<Result> {
   private head = false;
   private wantCount = false;
   private one = false;
+  private optional = false;
   private sort: { column: string; ascending: boolean } | null = null;
   private max: number | null = null;
   private conflictKey: string[] = [];
@@ -116,6 +129,8 @@ class Query implements PromiseLike<Result> {
   is(c: string, v: null) { this.filters.push((r) => (r[c] ?? null) === v); return this; }
   not(c: string, ...rest: unknown[]) { void rest; this.filters.push((r) => r[c] != null); return this; }
   lt(c: string, v: string) { this.filters.push((r) => String(r[c]) < v); return this; }
+  gt(c:string,v:string) { this.filters.push(r=>String(r[c])>v); return this; }
+  or(filter:string) { const clauses=filter.split(",");this.filters.push(r=>clauses.some(clause=>{const [column,operator,...parts]=clause.split(".");const value=parts.join(".");return operator==="is"&&value==="null" ? r[column]==null : operator==="eq"&&String(r[column])===value;}));return this; }
   gte(c: string, v: string) { this.filters.push((r) => String(r[c]) >= v); return this; }
   match(values: Row) { for (const [c, v] of Object.entries(values)) this.eq(c, v); return this; }
   order(column: string, options?: { ascending?: boolean }) {
@@ -123,6 +138,7 @@ class Query implements PromiseLike<Result> {
   }
   limit(n: number) { this.max = n; return this; }
   single() { this.one = true; return this; }
+  maybeSingle() {this.one=true;this.optional=true;return this;}
 
   then<A = Result, B = never>(
     resolve?: ((value: Result) => A | PromiseLike<A>) | null,
@@ -152,6 +168,7 @@ class Query implements PromiseLike<Result> {
     if (this.max != null) out = out.slice(0, this.max);
     if (this.head) return { data: null, error: null, count };
     if (this.one) {
+      if(this.optional && out.length===0)return {data:null,error:null,count};
       return out.length === 1
         ? { data: out[0], error: null, count }
         : { data: null, error: { code: "PGRST116", message: "expected one row" }, count };

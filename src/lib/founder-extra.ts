@@ -11,7 +11,7 @@ export async function handleFounderConsent(user:UserRow,body:string,now:Date):Pr
   if(!["FOUNDER","FOUNDER ON","FOUNDER OFF"].includes(command))return false;
   if(!founderOutreachEnabled()||!user.sms_consent_at||user.sms_opted_out_at)return true;
   if(command==="FOUNDER"){await textPerson(user,"command",FOUNDER_DISCLOSURE);return true;}
-  const {error}=await db().from("founder_extra_consent").upsert({user_id:user.id,consented_at:command==="FOUNDER ON"?now.toISOString():null});
+  const {error}=await db().from("founder_extra_consent").upsert({user_id:user.id,consented_at:command==="FOUNDER ON"?now.toISOString():null},{onConflict:"user_id"});
   if(error){await textPerson(user,"command","Could not update your preference. Please try again.");return true;}
   await textPerson(user,"command",command==="FOUNDER ON"?"Extra notes are on. Reply FOUNDER OFF any time to stop them.":"Extra notes are off. Your regular challenge continues.");
   return true;

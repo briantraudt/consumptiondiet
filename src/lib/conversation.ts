@@ -449,7 +449,7 @@ async function runCommand(e: EnrollmentRow, command: Command, now: Date): Promis
       await sendStatus(e, now);
       return;
     case "menu":
-      await textUser(e, "command", texts.menu());
+      await textUser(e, "command", texts.menu(founderOutreachEnabled()));
       return;
     case "time": {
       const pair = parseTimePair(command.arg);
@@ -514,7 +514,7 @@ export async function handleInbound(from: string, body: string, sid: string, now
   if (!/^\+1\d{10}$/.test(from)) return; // US numbers only
 
   const user = await getOrCreateUser(from);
-  const logged = await logMessage({ userId: user.id, direction: "in", kind: "inbound", body, sid });
+  const logged = await logMessage({ userId: user.id, direction: "in", kind: "inbound", body: /^VIDEO [A-F0-9]{12}$/i.test(body.trim()) ? "Video verification" : body, sid });
   if (!logged) return; // Twilio retried a text we already handled
 
   // 1. Carrier keywords. Twilio sends the confirmation; we keep our own record.
@@ -545,7 +545,7 @@ export async function handleInbound(from: string, body: string, sid: string, now
     return;
   }
 
-  if (founderOutreachEnabled() && user.sms_consent_at && await approveVideoFromPhone(user.id, body)) return;
+  if (founderOutreachEnabled() && user.sms_consent_at && await approveVideoFromPhone(user.id, body, now)) return;
 
   const command = parseCommand(body);
 

@@ -28,6 +28,8 @@ vi.mock("@/lib/custom-habit", async () => {
 });
 
 import { handleInbound } from "@/lib/conversation";
+import { liveEnrollment } from "@/lib/core";
+import { sendFounderExtra } from "@/lib/founder-extra";
 import { recordPayment, runTick } from "@/lib/engine";
 import { namesSensitiveHabit } from "@/lib/parse";
 import { webSignup, WEB_TEXTS_PER_HOUR } from "@/lib/web-signup";
@@ -619,5 +621,47 @@ describe("signing up on the website", () => {
     const replies = await text(ME, "BEGIN", t);
     expect(replies[0]).toContain("Hi Sam");
     expect(replies[1]).toContain("date of birth");
+  });
+});
+
+describe("founder outreach",()=>{
+  it("requires explicit extra consent, sends once per day, and honors OFF and STOP",async()=>{
+    await signUp("social media");
+    process.env.FOUNDER_OUTREACH_ENABLED="true";
+    await tick(at("2027-01-01","07:00"));
+    const t=at("2027-01-01","10:00");
+    const userId=String(state.db.tables.users[0].id);
+    const current=async()=> (await liveEnrollment(userId))!;
+    expect(await sendFounderExtra(await current(),"Keep going.","",t)).toBe("ineligible");
+    expect((await text(ME,"FOUNDER",t))[0]).toContain("one extra personal text");
+    expect((await text(ME,"FOUNDER ON",t))[0]).toContain("Extra notes are on");
+    expect(await sendFounderExtra(await current(),"Keep going.","",t)).toBe("sent");
+    expect(state.sent.at(-1)?.body).toBe("From Brian: Keep going.");
+    expect(await sendFounderExtra(await current(),"Another note.","",t)).toBe("already");
+    expect((await text(ME,"FOUNDER OFF",t))[0]).toContain("Extra notes are off");
+    expect(await sendFounderExtra(await current(),"Keep going.","",at("2027-01-02","10:00"))).toBe("ineligible");
+    await text(ME,"FOUNDER ON",t);
+    await text(ME,"STOP",t);
+    expect(state.db.tables.founder_extra_consent).toHaveLength(0);
+    expect(await sendFounderExtra(await current(),"Keep going.","",at("2027-01-02","10:00"))).toBe("ineligible");
+  });
+  it("includes the founder note in the existing morning text",async()=>{
+    await signUp("social media");
+    process.env.FOUNDER_OUTREACH_ENABLED="true";
+    state.db.tables.founder_messages.push({send_date:"2027-01-01",scope_key:"all",enrollment_id:null,note:"I'm rooting for you.",youtube_id:null,video_path:null});
+    const morning=await tick(at("2027-01-01","07:00"));
+    expect(morning).toHaveLength(1);expect(morning[0]).toContain("From Brian: I'm rooting for you.");
+    expect(morning[0]).toContain("Reply 1");
+  });
+  it("approves a video challenge only from the enrolled phone and hides the verification code in logs",async()=>{
+    await signUp("social media");
+    process.env.FOUNDER_OUTREACH_ENABLED="true";
+    state.db.tables.founder_video_verifications.push({enrollment_id:enrollment().id,code:"ABCDEF012345",expires_at:"2027-01-01T18:00:00Z",approved_at:null});
+    const t=at("2027-01-01","10:00");
+    await text(FRIEND,"VIDEO ABCDEF012345",t);
+    expect(state.db.tables.founder_video_verifications[0].approved_at).toBeNull();
+    await text(ME,"VIDEO ABCDEF012345",t);
+    expect(state.db.tables.founder_video_verifications[0].approved_at).toBe(t.toISOString());
+    expect(state.db.tables.messages.some(m=>m.body==="VIDEO ABCDEF012345")).toBe(false);
   });
 });
