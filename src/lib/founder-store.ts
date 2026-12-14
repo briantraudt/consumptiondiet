@@ -26,7 +26,8 @@ export async function purgeFounderMessages(now: Date): Promise<boolean> {
   try {
     const cutoff = new Date(now.getTime() - 2 * 86_400_000).toISOString().slice(0,10);
     const { error } = await db().from("founder_messages").delete().lt("send_date",cutoff);
+    const {error:verifyError}=await db().from("founder_video_verifications").delete().lt("expires_at",now.toISOString());
     const {error:accessError}=await db().from("founder_video_access").delete().lt("expires_at",now.toISOString());
-    return !error && !accessError;
+    return !error && !accessError && !verifyError;
   } catch { return false; }
 }

@@ -24,3 +24,15 @@ export async function createFounderVideoLink(enrollmentId: string,path:string):P
   if(error) throw new Error("Could not create video access.");
   return appUrl()+"/v/"+token;
 }
+
+/** Verify possession of the enrolled phone without sending an extra SMS. */
+export async function approveVideoFromPhone(userId:string,body:string):Promise<boolean>{
+  const match=body.trim().match(/^VIDEO ([A-F0-9]{12})$/i);
+  if(!match)return false;
+  const {data:enrollments,error}=await db().from("enrollments").select("id").eq("user_id",userId);
+  if(error||!enrollments?.length)return true;
+  await db().from("founder_video_verifications").update({approved_at:new Date().toISOString()})
+    .eq("code",match[1].toUpperCase()).in("enrollment_id",enrollments.map(e=>e.id))
+    .gt("expires_at",new Date().toISOString()).is("approved_at",null);
+  return true;
+}

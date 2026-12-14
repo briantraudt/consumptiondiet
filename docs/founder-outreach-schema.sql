@@ -55,3 +55,16 @@ alter table public.founder_extra_consent enable row level security;
 alter table public.founder_extra_sends enable row level security;
 revoke all on public.founder_extra_consent,public.founder_extra_sends from public,anon,authenticated;
 grant select,insert,update,delete on public.founder_extra_consent,public.founder_extra_sends to service_role;
+
+create table public.founder_video_verifications (
+  nonce_hash text primary key,
+  code text not null unique check (code ~ '^[A-F0-9]{12}$'),
+  token_hash text not null references public.founder_video_access(token_hash) on delete cascade,
+  enrollment_id uuid not null references public.enrollments(id) on delete cascade,
+  expires_at timestamptz not null,
+  approved_at timestamptz
+);
+alter table public.founder_video_verifications enable row level security;
+revoke all on public.founder_video_verifications from public,anon,authenticated;
+grant select,insert,update,delete on public.founder_video_verifications to service_role;
+create index founder_video_verifications_token_idx on public.founder_video_verifications(token_hash);

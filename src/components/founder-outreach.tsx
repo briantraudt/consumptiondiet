@@ -69,7 +69,7 @@ export function FounderOutreach({ today, tomorrow, participants, planned }: { to
         <label className="grid gap-2 text-sm">YouTube video link (optional)
           <input className={field} disabled={Boolean(videoPath)||immediate} value={url} onChange={e => {setUrl(e.target.value);setConfirmed(false);}} placeholder="https://youtu.be/..." />
         </label>
-        <p className="text-sm text-white/70">Keep notes and videos free of names, habits, health details and other private information. Unlisted videos are not private; recipients can forward the link. Individual content takes priority over a group message that day.</p>
+        <p className="text-sm text-white/70">Keep notes and videos free of names, habits, health details and other private information. Uploaded videos require the enrolled phone to verify playback. Unlisted YouTube videos are not private; recipients can forward those links. Individual content takes priority over a group message that day.</p>
         <div className="rounded-sm border border-white/15 p-3 text-sm">
           <strong>Preview · {audience}</strong>
           <p className="mt-2 text-white/80">Day X/30: [daily prompt]. Reply 1 if you&apos;re in.{url || videoPath ? " Video: [your link]" : ""}{note ? " From Brian: " + note : ""}</p>

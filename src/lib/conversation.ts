@@ -1,6 +1,8 @@
 // Everything that happens when a text comes in: signing up, command words,
 // check-ins, the partner code, and the coach.
 
+import { approveVideoFromPhone } from "./founder-video";
+import { founderOutreachEnabled } from "./founder-message";
 import { handleFounderConsent, revokeFounderConsent } from "./founder-extra";
 import { coachReply } from "./coach";
 import { FREE_DAYS, launchDate, smsNumber } from "./config";
@@ -542,6 +544,8 @@ export async function handleInbound(from: string, body: string, sid: string, now
     await textPerson(user, "safety", flag === "crisis" ? texts.safetyCrisis() : texts.safetyMedical());
     return;
   }
+
+  if (founderOutreachEnabled() && user.sms_consent_at && await approveVideoFromPhone(user.id, body)) return;
 
   const command = parseCommand(body);
 
