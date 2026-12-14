@@ -18,8 +18,13 @@ export async function handleFounderConsent(user:UserRow,body:string,now:Date):Pr
 }
 export async function revokeFounderConsent(userId:string){
   if(founderOutreachEnabled()){
-    const {error}=await db().from("founder_extra_consent").delete().eq("user_id",userId);
-    if(error)console.error("Could not clear extra founder consent.");
+    try {
+      const supabase=db();
+      const {error}=await supabase.from("founder_extra_consent").delete().eq("user_id",userId);
+      const {data:enrollments,error:enrollmentError}=await supabase.from("enrollments").select("id").eq("user_id",userId);
+      if(error||enrollmentError)console.error("Could not clear founder access.");
+      if(enrollments?.length){const {error:accessError}=await supabase.from("founder_video_access").delete().in("enrollment_id",enrollments.map(e=>e.id));if(accessError)console.error("Could not revoke video access.");}
+    } catch { console.error("Could not clear founder access."); }
   }
 }
 export function eligibleFounderExtra(e:EnrollmentRow,now:Date):boolean{

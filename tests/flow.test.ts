@@ -80,6 +80,7 @@ beforeEach(() => {
   process.env.TWILIO_AUTH_TOKEN = "test-token";
   process.env.APP_URL = "https://www.consumptiondiet.com";
   delete process.env.LAUNCH_DATE;
+  delete process.env.FOUNDER_OUTREACH_ENABLED;
 });
 
 describe("signing up by text", () => {

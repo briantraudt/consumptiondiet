@@ -1,4 +1,4 @@
-import { createFounderVideoLink } from "./founder-video";
+import { createFounderVideoLink, purgeFounderVideoObjects } from "./founder-video";
 import { db } from "./db";
 import { founderOutreachEnabled, selectFounderMessage, type FounderMessage } from "./founder-message";
 
@@ -28,6 +28,7 @@ export async function purgeFounderMessages(now: Date): Promise<boolean> {
     const { error } = await db().from("founder_messages").delete().lt("send_date",cutoff);
     const {error:verifyError}=await db().from("founder_video_verifications").delete().lt("expires_at",now.toISOString());
     const {error:accessError}=await db().from("founder_video_access").delete().lt("expires_at",now.toISOString());
-    return !error && !accessError && !verifyError;
+    const {error:sendError}=await db().from("founder_extra_sends").delete().lt("send_date",new Date(now.getTime()-90*86400000).toISOString().slice(0,10));
+    return !error && !accessError && !verifyError && !sendError && await purgeFounderVideoObjects(now);
   } catch { return false; }
 }
