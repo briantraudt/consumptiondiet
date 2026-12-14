@@ -7,6 +7,8 @@ import {
   pauseEnrollment, payUrl, resumeEnrollment, textPartner, textUser, unclaim, type EnrollmentRow,
 } from "./core";
 import { db } from "./db";
+import { founderMorning } from "./founder-message";
+import { getFounderMessage } from "./founder-store";
 import { dailyPrompt, safeDailyPrompt } from "./daily-prompts";
 import { WEB_TEXTS_PER_HOUR, webTextsLastHour } from "./web-signup";
 import { CHALLENGE_DAYS, dueSends, inWindow, type DueSend } from "./schedule";
@@ -72,12 +74,13 @@ async function sendDue(e: EnrollmentRow, due: DueSend, local: LocalNow): Promise
       return false;
     }
     const prompt = await getPrompt(e, due.dayNumber);
-    await textUser(e, "morning", texts.morning({
+    const founder = await getFounderMessage(e.id, due.sendDate);
+    await textUser(e, "morning", founderMorning({
       day: due.dayNumber,
       prompt,
       videoUrl: (await hasVideoFor(local.date)) ? `${appUrl()}/watch` : null,
       missedYesterday: silent === 1 && due.dayNumber >= 2,
-    }));
+    }, founder));
 
     // Tell the partner if yesterday went by with no check-in.
     if (activePartner(e) && due.dayNumber >= 2) {

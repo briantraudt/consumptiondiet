@@ -24,7 +24,7 @@ export default function PrivacyPage() {
 
       <h2 className={h2}>How we use it</h2>
       <p className={p}>
-        To run your challenge: sending your texts, recording check-ins, and replying when you text. We review messages and check-in rates to improve the prompts and to keep the service safe.
+        To run your challenge: sending your texts, recording check-ins, and replying when you text. We review messages and check-in rates to improve the prompts and to keep the service safe. Authorized staff may view limited enrollment information to schedule personal encouragement. A video link may take you to YouTube, whose own privacy terms apply.
       </p>
 
       <h2 className={h2}>Who we share it with</h2>

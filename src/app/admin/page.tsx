@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { FounderOutreach } from "@/components/founder-outreach";
+import { founderOutreachEnabled } from "@/lib/founder-message";
+import { effectiveDay } from "@/lib/core";
 import { AdminLogin, VideoForm } from "@/components/admin-forms";
 import { PageShell } from "@/components/page-shell";
 import { isAdmin } from "@/lib/admin";
@@ -41,6 +44,21 @@ export default async function AdminPage() {
     supabase.from("users").select("id", { count: "exact", head: true }).eq("convo_state", "web_pending"),
   ]);
 
+  const enabled = founderOutreachEnabled();
+  const [roster, planned] = enabled ? await Promise.all([
+    supabase.from("enrollments").select("id,status,start_date,offset_days,users!inner(first_name,phone,timezone)")
+      .in("status", ["active","scheduled"]).not("users.sms_consent_at","is",null)
+      .is("users.sms_opted_out_at",null).order("id").limit(500),
+    supabase.from("founder_messages").select("send_date,scope_key,note,youtube_id").gte("send_date",today)
+      .order("send_date").limit(500),
+  ]) : [null,null];
+  const rosterRows = (roster?.data ?? []).map(r => {
+    const user = (Array.isArray(r.users) ? r.users[0] : r.users) as { first_name: string | null; phone: string; timezone: string } | undefined;
+    return {
+      id: r.id as string, name: user?.first_name || "Participant", phoneEnd: user?.phone.slice(-4) ?? "",
+      status: r.status as string, day: Math.max(0, Math.min(30,effectiveDay({ start_date: r.start_date, offset_days: r.offset_days },localNow(new Date(),user?.timezone ?? "America/Chicago").date))),
+    };
+  });
   const rows = enrollments.data ?? [];
   const byStatus = (status: string) => rows.filter((r) => r.status === status).length;
   const signups = rows.filter((r) => r.status !== "referred_out" && r.status !== "canceled");
@@ -71,10 +89,16 @@ export default async function AdminPage() {
         </div>
       </section>
 
+      {enabled ? (roster?.error || planned?.error ? (
+        <p className="mt-8 text-sm text-[#ffb4b4]">Founder outreach could not load. Check database configuration.</p>
+      ) : (
+        <FounderOutreach today={today} tomorrow={addDays(today,1)} participants={rosterRows} planned={planned?.data ?? []} />
+      )) : <p className="mt-8 text-sm text-white/70">Founder outreach is disabled pending configuration.</p>}
+      {rosterRows.length === 500 && <p className="text-sm text-white/70">Showing the first 500 eligible participants. Group content applies to every eligible morning send.</p>}
       <section className="mt-12" aria-labelledby="video">
         <h2 className="text-xl font-semibold" id="video">Daily video</h2>
         <p className="mt-2 text-white/75">
-          {hasToday ? "Today's video is set." : "No video for today yet. The morning text links to the most recent one."}
+          {hasToday ? "Today's video is set." : "No video for today yet. Save one to include it in scheduled morning texts."}
         </p>
         <div className="mt-4"><VideoForm today={today} /></div>
         <ul className="mt-6 divide-y divide-white/10 border-y border-white/10">

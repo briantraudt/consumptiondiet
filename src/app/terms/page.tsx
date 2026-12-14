@@ -14,7 +14,7 @@ export default function TermsPage() {
 
       <h2 className={h2}>What this is</h2>
       <p className={p}>
-        Consumption Diet is a 30-day challenge delivered by text message. You pick one habit to quit. We send a daily prompt, an evening check-in, and replies from an AI coach when you text us.
+        Consumption Diet is a 30-day challenge delivered by text message. You pick one habit to quit. We send a daily prompt, an evening check-in, and replies from an AI coach when you text us. A scheduled morning text may include an optional founder-written note or video link. The founder is not a live support or medical service.
       </p>
 
       <h2 className={h2}>What this is not</h2>

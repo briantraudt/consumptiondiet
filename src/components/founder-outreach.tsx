@@ -1,0 +1,89 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+
+type Participant = { id: string; name: string; phoneEnd: string; status: string; day: number };
+type Planned = { send_date: string; scope_key: string; note: string | null; youtube_id: string | null };
+const field = "min-h-12 w-full rounded-sm border border-white/20 bg-white px-3 text-[#061f34] focus:outline-none focus:ring-2 focus:ring-[#4aa23a]";
+const button = "min-h-12 rounded-sm bg-[#2f7d24] px-5 font-semibold text-white disabled:opacity-50";
+
+export function FounderOutreach({ today, tomorrow, participants, planned }: { today: string; tomorrow: string; participants: Participant[]; planned: Planned[] }) {
+  const router = useRouter();
+  const [scope, setScope] = useState("all");
+  const [date, setDate] = useState(tomorrow);
+  const [note, setNote] = useState("");
+  const [url, setUrl] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [search, setSearch] = useState("");
+  const [failed, setFailed] = useState(false);
+  const audience = scope === "all" ? "All eligible participants" : participants.find(p => p.id === scope)?.name ?? "Selected participant";
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await submit(false);
+  }
+  async function submit(remove: boolean) {
+    if (!confirmed || busy) return;
+    setBusy(true); setMessage(""); setFailed(false);
+    try {
+      const response = await fetch("/api/admin/founder", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date, scope, note, url, confirm: confirmed, remove }),
+      });
+      const result = await response.json() as { message?: string };
+      setFailed(!response.ok); setMessage(result.message ?? "Unable to save.");
+      if (response.ok) { setConfirmed(false); router.refresh(); }
+    } catch { setFailed(true); setMessage("Connection failed. Check the schedule before trying again."); }
+    finally { setBusy(false); }
+  }
+  function edit(item: Planned) {
+    setScope(item.scope_key); setDate(item.send_date); setNote(item.note ?? "");
+    setUrl(item.youtube_id ? "https://youtu.be/" + item.youtube_id : ""); setConfirmed(false);
+  }
+  return (
+    <section className="mt-12 space-y-6" aria-labelledby="founder-heading">
+      <div><h2 id="founder-heading" className="text-2xl font-semibold">Founder outreach</h2>
+      <p className="mt-2 text-sm text-white/75">Add your own encouragement to an upcoming morning text. Daily prompts, evening check-ins and the AI coach keep running.</p></div>
+      <form onSubmit={save} className="grid gap-4 rounded-sm border border-white/15 bg-white/5 p-5">
+        <label className="grid gap-2 text-sm">Audience
+          <select className={field} value={scope} onChange={e => {setScope(e.target.value);setConfirmed(false);}}>
+            <option value="all">Everyone on an eligible challenge</option>
+            {participants.map(p => <option key={p.id} value={p.id}>{p.name} · ending {p.phoneEnd} · {p.status}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-2 text-sm">Morning delivery date (participant's local time)
+          <input className={field} type="date" min={today} required value={date} onChange={e => {setDate(e.target.value);setConfirmed(false);}} />
+        </label>
+        <label className="grid gap-2 text-sm">Personal note (optional, {note.length}/100)
+          <textarea className={field + " py-3"} rows={3} maxLength={100} placeholder="I'm rooting for you. Make today count." value={note} onChange={e => {setNote(e.target.value);setConfirmed(false);}} />
+        </label>
+        <label className="grid gap-2 text-sm">YouTube video link (optional)
+          <input className={field} value={url} onChange={e => {setUrl(e.target.value);setConfirmed(false);}} placeholder="https://youtu.be/..." />
+        </label>
+        <p className="text-sm text-white/70">Keep notes and videos free of names, habits, health details and other private information. Unlisted videos are not private; recipients can forward the link. Individual content takes priority over a group message that day.</p>
+        <div className="rounded-sm border border-white/15 p-3 text-sm">
+          <strong>Preview · {audience}</strong>
+          <p className="mt-2 text-white/80">Day X/30: [daily prompt]. Reply 1 if you&apos;re in.{url ? " Video: [your link]" : ""}{note ? " From Brian: " + note : ""}</p>
+        </div>
+        <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />I confirm the audience and date. Messages already sent cannot be changed.</label>
+        <div className="flex flex-wrap gap-3"><button className={button} disabled={busy || !confirmed || (!note.trim() && !url.trim())} type="submit">Save for morning</button>
+          <button type="button" className="min-h-12 border border-white/30 px-4 disabled:opacity-50" disabled={busy || !confirmed} onClick={() => void submit(true)}>Remove scheduled content</button></div>
+        <p className={failed ? "text-sm text-[#ffb4b4]" : "text-sm text-white"} role="status">{message}</p>
+      </form>
+      <div><h3 className="text-lg font-semibold">Scheduled content</h3>
+        <p className="mt-1 text-sm text-white/70">Only future morning sends will use changes. The schedule is not a delivery receipt.</p>
+        {planned.length === 0 ? <p className="mt-3 text-sm text-white/70">Nothing scheduled.</p> : <ul className="mt-3 divide-y divide-white/10">
+          {planned.map(item => <li className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm" key={item.send_date + item.scope_key}><div><strong>{item.send_date} · {item.scope_key === "all" ? "Everyone" : participants.find(p => p.id === item.scope_key)?.name ?? "Individual"}</strong><p className="text-white/75">{item.note || "Video only"}{item.note && item.youtube_id ? " · Video" : ""}</p></div><button className="min-h-11 underline" type="button" onClick={() => edit(item)}>Edit</button></li>)}
+        </ul>}
+      </div>
+      <div><h3 className="text-lg font-semibold">Participants</h3>
+        <label className="mt-3 grid gap-2 text-sm">Find a participant<input className={field} value={search} onChange={e => setSearch(e.target.value)} placeholder="Name or last four digits" /></label>
+        <ul className="mt-3 divide-y divide-white/10">
+          {participants.filter(p => (p.name + " " + p.phoneEnd).toLowerCase().includes(search.toLowerCase())).map(p => <li key={p.id} className="flex items-center justify-between gap-3 py-3 text-sm"><div><strong>{p.name} · {p.phoneEnd}</strong><p className="text-white/70">{p.status} · Day {p.day}</p></div><button type="button" className="min-h-11 underline" onClick={() => {setScope(p.id);setConfirmed(false);document.getElementById("founder-heading")?.scrollIntoView({block:"start"});}}>Encourage</button></li>)}
+        </ul>
+        {!participants.length && <p className="mt-3 text-sm text-white/70">No eligible participants in the roster.</p>}
+      </div>
+    </section>
+  );
+}
