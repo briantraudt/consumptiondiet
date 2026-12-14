@@ -8,7 +8,7 @@ import {
 } from "./core";
 import { db } from "./db";
 import { founderMorning } from "./founder-message";
-import { getFounderMessage } from "./founder-store";
+import { getFounderMessage, purgeFounderMessages } from "./founder-store";
 import { dailyPrompt, safeDailyPrompt } from "./daily-prompts";
 import { WEB_TEXTS_PER_HOUR, webTextsLastHour } from "./web-signup";
 import { CHALLENGE_DAYS, dueSends, inWindow, type DueSend } from "./schedule";
@@ -74,7 +74,7 @@ async function sendDue(e: EnrollmentRow, due: DueSend, local: LocalNow): Promise
       return false;
     }
     const prompt = await getPrompt(e, due.dayNumber);
-    const founder = await getFounderMessage(e.id, due.sendDate);
+    const founder = e.users.sms_consent_at ? await getFounderMessage(e.id, due.sendDate) : undefined;
     await textUser(e, "morning", founderMorning({
       day: due.dayNumber,
       prompt,
@@ -230,6 +230,7 @@ export async function runTick(now: Date = new Date()): Promise<TickSummary> {
 
   await textWaitingWebSignups(now, summary);
   await purgeOldMessages(now, summary);
+  if (!(await purgeFounderMessages(now))) summary.errors.push("Founder content purge failed.");
   return summary;
 }
 

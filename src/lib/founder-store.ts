@@ -15,3 +15,14 @@ export async function getFounderMessage(enrollmentId: string, date: string): Pro
     return undefined;
   }
 }
+
+/** Remove expired scheduled copy after all US delivery dates have passed. Sent SMS
+ * remains subject to the existing 90-day retention policy. */
+export async function purgeFounderMessages(now: Date): Promise<boolean> {
+  if (!founderOutreachEnabled()) return true;
+  try {
+    const cutoff = new Date(now.getTime() - 2 * 86_400_000).toISOString().slice(0,10);
+    const { error } = await db().from("founder_messages").delete().lt("send_date",cutoff);
+    return !error;
+  } catch { return false; }
+}

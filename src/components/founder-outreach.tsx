@@ -52,7 +52,7 @@ export function FounderOutreach({ today, tomorrow, participants, planned }: { to
             {participants.map(p => <option key={p.id} value={p.id}>{p.name} · ending {p.phoneEnd} · {p.status}</option>)}
           </select>
         </label>
-        <label className="grid gap-2 text-sm">Morning delivery date (participant's local time)
+        <label className="grid gap-2 text-sm">Morning delivery date (participant&apos;s local time)
           <input className={field} type="date" min={today} required value={date} onChange={e => {setDate(e.target.value);setConfirmed(false);}} />
         </label>
         <label className="grid gap-2 text-sm">Personal note (optional, {note.length}/100)
