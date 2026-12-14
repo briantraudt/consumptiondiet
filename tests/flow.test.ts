@@ -199,6 +199,18 @@ describe("signing up by text", () => {
 });
 
 describe("the daily loop", () => {
+  it("prefers a safe habit-specific editorial override", async () => {
+    await signUp("social media");
+    state.db.tables.prompts.push({ habit_slug: "social-media", day_number: 1, body: "Make a plan for a quiet morning." });
+    expect(await tick(at("2027-01-01", "07:00"))).toEqual(["me: Day 1/30: Make a plan for a quiet morning. Reply 1 if you're in."]);
+  });
+
+  it("falls back to curated content for a sensitive override", async () => {
+    await signUp("social media");
+    state.db.tables.prompts.push({ habit_slug: "social-media", day_number: 1, body: "Avoid alcohol today." });
+    expect(await tick(at("2027-01-01", "07:00"))).toEqual(["me: Day 1/30: Pick one reason you want your attention back. Write it down where you'll see it tomorrow. Reply 1 if you're in."]);
+  });
+
   beforeEach(() => signUp());
 
   it("sends the morning prompt once, at the chosen time", async () => {
