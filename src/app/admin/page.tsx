@@ -50,7 +50,7 @@ export default async function AdminPage() {
     supabase.from("enrollments").select("id,status,start_date,offset_days,users!inner(first_name,phone,timezone),check_ins(day_number,won)")
       .in("status", ["active","scheduled"]).not("users.sms_consent_at","is",null)
       .is("users.sms_opted_out_at",null).order("id").limit(500),
-    supabase.from("founder_messages").select("send_date,scope_key,note,youtube_id").gte("send_date",today)
+    supabase.from("founder_messages").select("send_date,scope_key,note,youtube_id,video_path").gte("send_date",today)
       .order("send_date").limit(500),
   ]) : [null,null];
   const rosterRows = (roster?.data ?? []).map(r => {

@@ -5,10 +5,13 @@ create table public.founder_messages (
   enrollment_id uuid references public.enrollments(id) on delete cascade,
   note text,
   youtube_id text,
+  video_path text,
   primary key (send_date, scope_key),
   check ((scope_key = 'all' and enrollment_id is null) or
          (enrollment_id is not null and scope_key = enrollment_id::text)),
-  check (note is not null or youtube_id is not null),
+  check (note is not null or youtube_id is not null or video_path is not null),
+  check (youtube_id is null or video_path is null),
+  check (video_path is null or video_path ~ '^[0-9a-f]{32}\.(mp4|mov|webm)
   check (note is null or char_length(note) between 1 and 100),
   check (youtube_id is null or youtube_id ~ '^[A-Za-z0-9_-]{11}$')
 );
@@ -16,3 +19,24 @@ alter table public.founder_messages enable row level security;
 revoke all on public.founder_messages from public, anon, authenticated;
 grant select, insert, update, delete on public.founder_messages to service_role;
 create index founder_messages_enrollment_idx on public.founder_messages(enrollment_id);
+),
+  check (note is null or char_length(note) between 1 and 100),
+  check (youtube_id is null or youtube_id ~ '^[A-Za-z0-9_-]{11}$')
+);
+alter table public.founder_messages enable row level security;
+revoke all on public.founder_messages from public, anon, authenticated;
+grant select, insert, update, delete on public.founder_messages to service_role;
+create index founder_messages_enrollment_idx on public.founder_messages(enrollment_id);
+
+create table public.founder_video_access (
+  token_hash text primary key check (token_hash ~ '^[0-9a-f]{64}$'),
+  enrollment_id uuid not null references public.enrollments(id) on delete cascade,
+  video_path text not null check (video_path ~ '^[0-9a-f]{32}\.(mp4|mov|webm)$'),
+  expires_at timestamptz not null
+);
+alter table public.founder_video_access enable row level security;
+revoke all on public.founder_video_access from public,anon,authenticated;
+grant select,insert,update,delete on public.founder_video_access to service_role;
+create index founder_video_access_enrollment_idx on public.founder_video_access(enrollment_id);
+-- Create private founder-videos bucket through Storage API/dashboard, max 50 MiB,
+-- allowed MIME types video/mp4, video/quicktime, video/webm. No public policies.

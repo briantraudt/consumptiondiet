@@ -1,10 +1,11 @@
 "use client";
+import { PrivateVideoUpload } from "./private-video-upload";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 type Participant = { id: string; name: string; phoneEnd: string; status: string; day: number; flag: string | null };
-type Planned = { send_date: string; scope_key: string; note: string | null; youtube_id: string | null };
+type Planned = { send_date: string; scope_key: string; note: string | null; youtube_id: string | null; video_path?: string | null };
 const field = "min-h-12 w-full rounded-sm border border-white/20 bg-white px-3 text-[#061f34] focus:outline-none focus:ring-2 focus:ring-[#4aa23a]";
 const button = "min-h-12 rounded-sm bg-[#2f7d24] px-5 font-semibold text-white disabled:opacity-50";
 
@@ -14,6 +15,8 @@ export function FounderOutreach({ today, tomorrow, participants, planned }: { to
   const [date, setDate] = useState(tomorrow);
   const [note, setNote] = useState("");
   const [url, setUrl] = useState("");
+  const [videoPath,setVideoPath]=useState("");
+  const [uploading,setUploading]=useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -25,12 +28,12 @@ export function FounderOutreach({ today, tomorrow, participants, planned }: { to
     await submit(false);
   }
   async function submit(remove: boolean) {
-    if (!confirmed || busy) return;
+    if (!confirmed || busy || uploading) return;
     setBusy(true); setMessage(""); setFailed(false);
     try {
       const response = await fetch("/api/admin/founder", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ date, scope, note, url, confirm: confirmed, remove }),
+        body: JSON.stringify({ date, scope, note, url, videoPath, confirm: confirmed, remove }),
       });
       const result = await response.json() as { message?: string };
       setFailed(!response.ok); setMessage(result.message ?? "Unable to save.");
@@ -40,7 +43,7 @@ export function FounderOutreach({ today, tomorrow, participants, planned }: { to
   }
   function edit(item: Planned) {
     setScope(item.scope_key); setDate(item.send_date); setNote(item.note ?? "");
-    setUrl(item.youtube_id ? "https://youtu.be/" + item.youtube_id : ""); setConfirmed(false);
+    setUrl(item.youtube_id ? "https://youtu.be/" + item.youtube_id : "");setVideoPath(item.video_path??""); setConfirmed(false);
   }
   return (
     <section className="mt-12 space-y-6" aria-labelledby="founder-heading">
@@ -59,16 +62,18 @@ export function FounderOutreach({ today, tomorrow, participants, planned }: { to
         <label className="grid gap-2 text-sm">Personal note (optional, {note.length}/100)
           <textarea className={field + " py-3"} rows={3} maxLength={100} placeholder="I'm rooting for you. Make today count." value={note} onChange={e => {setNote(e.target.value);setConfirmed(false);}} />
         </label>
+        <PrivateVideoUpload onUploaded={path=>{setVideoPath(path);setUrl("");setConfirmed(false);}} onBusy={setUploading} />
+        {videoPath && <button type="button" className="text-left underline" onClick={()=>{setVideoPath("");setConfirmed(false);}}>Remove attached private video</button>}
         <label className="grid gap-2 text-sm">YouTube video link (optional)
-          <input className={field} value={url} onChange={e => {setUrl(e.target.value);setConfirmed(false);}} placeholder="https://youtu.be/..." />
+          <input className={field} disabled={Boolean(videoPath)} value={url} onChange={e => {setUrl(e.target.value);setConfirmed(false);}} placeholder="https://youtu.be/..." />
         </label>
         <p className="text-sm text-white/70">Keep notes and videos free of names, habits, health details and other private information. Unlisted videos are not private; recipients can forward the link. Individual content takes priority over a group message that day.</p>
         <div className="rounded-sm border border-white/15 p-3 text-sm">
           <strong>Preview · {audience}</strong>
-          <p className="mt-2 text-white/80">Day X/30: [daily prompt]. Reply 1 if you&apos;re in.{url ? " Video: [your link]" : ""}{note ? " From Brian: " + note : ""}</p>
+          <p className="mt-2 text-white/80">Day X/30: [daily prompt]. Reply 1 if you&apos;re in.{url || videoPath ? " Video: [your link]" : ""}{note ? " From Brian: " + note : ""}</p>
         </div>
         <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />I confirm the audience and date. Messages already sent cannot be changed.</label>
-        <div className="flex flex-wrap gap-3"><button className={button} disabled={busy || !confirmed || (!note.trim() && !url.trim())} type="submit">Save for morning</button>
+        <div className="flex flex-wrap gap-3"><button className={button} disabled={busy || uploading || !confirmed || (!note.trim() && !url.trim() && !videoPath)} type="submit">Save for morning</button>
           <button type="button" className="min-h-12 border border-white/30 px-4 disabled:opacity-50" disabled={busy || !confirmed} onClick={() => void submit(true)}>Remove scheduled content</button></div>
         <p className={failed ? "text-sm text-[#ffb4b4]" : "text-sm text-white"} role="status">{message}</p>
       </form>
