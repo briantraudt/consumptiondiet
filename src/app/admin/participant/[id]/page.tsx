@@ -17,7 +17,7 @@ export default async function ParticipantPage({ params }: { params: Promise<{ id
   if (error) throw new Error("Unable to load participant.");
   if (!enrollment) notFound();
   const user = (Array.isArray(enrollment.users) ? enrollment.users[0] : enrollment.users) as { first_name: string | null; phone: string };
-  const cutoff = new Date(Date.now() - 90 * 86400000).toISOString();
+  const cutoff = new Date(new Date().getTime() - 90 * 86400000).toISOString();
   const [messages, checks] = await Promise.all([
     db().from("messages").select("id,direction,kind,body,created_at")
       .eq("user_id",enrollment.user_id).is("partner_id",null)
