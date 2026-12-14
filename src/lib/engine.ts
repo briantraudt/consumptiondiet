@@ -7,6 +7,7 @@ import {
   pauseEnrollment, payUrl, resumeEnrollment, textPartner, textUser, unclaim, type EnrollmentRow,
 } from "./core";
 import { db } from "./db";
+import { dailyPrompt, safeDailyPrompt } from "./daily-prompts";
 import { WEB_TEXTS_PER_HOUR, webTextsLastHour } from "./web-signup";
 import { CHALLENGE_DAYS, dueSends, inWindow, type DueSend } from "./schedule";
 import { startLabel, texts } from "./texts";
@@ -29,10 +30,12 @@ async function getPrompt(e: EnrollmentRow, day: number): Promise<string> {
     .in("habit_slug", [e.habit_slug, "other"])
     .eq("day_number", day);
   if (error) throw new Error(`Could not load prompt: ${error.message}`);
-  const row = data?.find((p) => p.habit_slug === e.habit_slug) ?? data?.[0];
-  if (!row) throw new Error(`No prompt for ${e.habit_slug} day ${day}.`);
-  // Prompts never name the habit: texts show on lock screens and carriers filter on those words.
-  return row.body.replaceAll("{habit}", "this habit");
+  // Habit-specific database copy remains an editorial override. General database
+  // copy remains an override for custom challenges only.
+  const row = data?.find((p) => p.habit_slug === e.habit_slug);
+  const prompt = safeDailyPrompt(row?.body) ?? dailyPrompt(e.habit_slug, day);
+  if (!prompt) throw new Error(`No prompt for ${e.habit_slug} day ${day}.`);
+  return prompt;
 }
 
 async function hasVideoFor(date: string): Promise<boolean> {

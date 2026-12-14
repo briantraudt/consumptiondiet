@@ -204,7 +204,7 @@ describe("the daily loop", () => {
   it("sends the morning prompt once, at the chosen time", async () => {
     expect(await tick(at("2027-01-01", "06:45"))).toEqual([]);
     const morning = await tick(at("2027-01-01", "07:00"));
-    expect(morning).toEqual(["me: Day 1/30: Do the day 1 thing for this habit. Reply 1 if you're in."]);
+    expect(morning).toEqual(["me: Day 1/30: Choose a specific optional treat you want to change. Keep regular, satisfying meals in your day. Reply 1 if you're in."]);
     expect(await tick(at("2027-01-01", "07:15"))).toEqual([]);
     expect(enrollment().status).toBe("active");
   });
