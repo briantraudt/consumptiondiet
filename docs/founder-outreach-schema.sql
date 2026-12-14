@@ -40,3 +40,18 @@ grant select,insert,update,delete on public.founder_video_access to service_role
 create index founder_video_access_enrollment_idx on public.founder_video_access(enrollment_id);
 -- Create private founder-videos bucket through Storage API/dashboard, max 50 MiB,
 -- allowed MIME types video/mp4, video/quicktime, video/webm. No public policies.
+
+create table public.founder_extra_consent (
+  user_id uuid primary key references public.users(id) on delete cascade,
+  consented_at timestamptz
+);
+create table public.founder_extra_sends (
+  enrollment_id uuid not null references public.enrollments(id) on delete cascade,
+  send_date date not null,
+  state text not null default 'reserved' check (state in ('reserved','sent','unknown')),
+  primary key (enrollment_id,send_date)
+);
+alter table public.founder_extra_consent enable row level security;
+alter table public.founder_extra_sends enable row level security;
+revoke all on public.founder_extra_consent,public.founder_extra_sends from public,anon,authenticated;
+grant select,insert,update,delete on public.founder_extra_consent,public.founder_extra_sends to service_role;

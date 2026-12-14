@@ -1,6 +1,7 @@
 // Everything that happens when a text comes in: signing up, command words,
 // check-ins, the partner code, and the coach.
 
+import { handleFounderConsent, revokeFounderConsent } from "./founder-extra";
 import { coachReply } from "./coach";
 import { FREE_DAYS, launchDate, smsNumber } from "./config";
 import {
@@ -589,6 +590,8 @@ export async function handleInbound(from: string, body: string, sid: string, now
     return;
   }
 
+  if (await handleFounderConsent(user, body, now)) return;
+
   // 7. Giving a first name so a partner invite can be made.
   if (user.convo_state === "partner_name" && !command) {
     const name = body.trim().split(/\s+/)[0].replace(/[^A-Za-z'-]/g, "").slice(0, 30);
@@ -635,4 +638,5 @@ async function optOut(user: UserRow, now: Date): Promise<void> {
   const at = now.toISOString();
   await db().from("users").update({ sms_opted_out_at: at, convo_state: null, convo_data: {} }).eq("id", user.id);
   await db().from("partners").update({ opted_out_at: at }).eq("phone", user.phone);
+  await revokeFounderConsent(user.id);
 }

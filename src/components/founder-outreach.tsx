@@ -17,6 +17,7 @@ export function FounderOutreach({ today, tomorrow, participants, planned }: { to
   const [url, setUrl] = useState("");
   const [videoPath,setVideoPath]=useState("");
   const [uploading,setUploading]=useState(false);
+  const [immediate,setImmediate]=useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -31,7 +32,7 @@ export function FounderOutreach({ today, tomorrow, participants, planned }: { to
     if (!confirmed || busy || uploading) return;
     setBusy(true); setMessage(""); setFailed(false);
     try {
-      const response = await fetch("/api/admin/founder", {
+      const response = await fetch(immediate && !remove ? "/api/admin/founder/send" : "/api/admin/founder", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ date, scope, note, url, videoPath, confirm: confirmed, remove }),
       });
@@ -43,7 +44,7 @@ export function FounderOutreach({ today, tomorrow, participants, planned }: { to
   }
   function edit(item: Planned) {
     setScope(item.scope_key); setDate(item.send_date); setNote(item.note ?? "");
-    setUrl(item.youtube_id ? "https://youtu.be/" + item.youtube_id : "");setVideoPath(item.video_path??""); setConfirmed(false);
+    setUrl(item.youtube_id ? "https://youtu.be/" + item.youtube_id : "");setVideoPath(item.video_path??"");setImmediate(false); setConfirmed(false);
   }
   return (
     <section className="mt-12 space-y-6" aria-labelledby="founder-heading">
@@ -51,11 +52,12 @@ export function FounderOutreach({ today, tomorrow, participants, planned }: { to
       <p className="mt-2 text-sm text-white/75">Add your own encouragement to an upcoming morning text. Daily prompts, evening check-ins and the AI coach keep running.</p></div>
       <form onSubmit={save} className="grid gap-4 rounded-sm border border-white/15 bg-white/5 p-5">
         <label className="grid gap-2 text-sm">Audience
-          <select className={field} value={scope} onChange={e => {setScope(e.target.value);setConfirmed(false);}}>
+          <select className={field} value={scope} onChange={e => {setScope(e.target.value);setImmediate(false);setConfirmed(false);}}>
             <option value="all">Everyone on an eligible challenge</option>
             {participants.map(p => <option key={p.id} value={p.id}>{p.name} · ending {p.phoneEnd} · {p.status}</option>)}
           </select>
         </label>
+        <label className="flex items-start gap-3 text-sm"><input type="checkbox" disabled={scope==="all"} checked={immediate && scope!=="all"} onChange={e=>{setImmediate(e.target.checked);setUrl("");setConfirmed(false);}} />Send one extra message now (individual only; must have opted in).</label>
         <label className="grid gap-2 text-sm">Morning delivery date (participant&apos;s local time)
           <input className={field} type="date" min={today} required value={date} onChange={e => {setDate(e.target.value);setConfirmed(false);}} />
         </label>
@@ -65,16 +67,16 @@ export function FounderOutreach({ today, tomorrow, participants, planned }: { to
         <PrivateVideoUpload onUploaded={path=>{setVideoPath(path);setUrl("");setConfirmed(false);}} onBusy={setUploading} />
         {videoPath && <button type="button" className="text-left underline" onClick={()=>{setVideoPath("");setConfirmed(false);}}>Remove attached private video</button>}
         <label className="grid gap-2 text-sm">YouTube video link (optional)
-          <input className={field} disabled={Boolean(videoPath)} value={url} onChange={e => {setUrl(e.target.value);setConfirmed(false);}} placeholder="https://youtu.be/..." />
+          <input className={field} disabled={Boolean(videoPath)||immediate} value={url} onChange={e => {setUrl(e.target.value);setConfirmed(false);}} placeholder="https://youtu.be/..." />
         </label>
         <p className="text-sm text-white/70">Keep notes and videos free of names, habits, health details and other private information. Unlisted videos are not private; recipients can forward the link. Individual content takes priority over a group message that day.</p>
         <div className="rounded-sm border border-white/15 p-3 text-sm">
           <strong>Preview · {audience}</strong>
           <p className="mt-2 text-white/80">Day X/30: [daily prompt]. Reply 1 if you&apos;re in.{url || videoPath ? " Video: [your link]" : ""}{note ? " From Brian: " + note : ""}</p>
         </div>
-        <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />I confirm the audience and date. Messages already sent cannot be changed.</label>
-        <div className="flex flex-wrap gap-3"><button className={button} disabled={busy || uploading || !confirmed || (!note.trim() && !url.trim() && !videoPath)} type="submit">Save for morning</button>
-          <button type="button" className="min-h-12 border border-white/30 px-4 disabled:opacity-50" disabled={busy || !confirmed} onClick={() => void submit(true)}>Remove scheduled content</button></div>
+        <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />I confirm the audience and delivery mode. Messages already sent cannot be changed.</label>
+        <div className="flex flex-wrap gap-3"><button className={button} disabled={busy || uploading || !confirmed || (!note.trim() && !url.trim() && !videoPath)} type="submit">{immediate?"Send now":"Save for morning"}</button>
+          <button type="button" className="min-h-12 border border-white/30 px-4 disabled:opacity-50" disabled={busy || !confirmed || immediate} onClick={() => void submit(true)}>Remove scheduled content</button></div>
         <p className={failed ? "text-sm text-[#ffb4b4]" : "text-sm text-white"} role="status">{message}</p>
       </form>
       <div><h3 className="text-lg font-semibold">Scheduled content</h3>
@@ -86,7 +88,7 @@ export function FounderOutreach({ today, tomorrow, participants, planned }: { to
       <div><h3 className="text-lg font-semibold">Participants</h3><p className="mt-2 text-sm text-white/75">{participants.filter(p=>p.flag).length} may appreciate encouragement. Flags reflect check-ins only, not health or urgency.</p>
         <label className="mt-3 grid gap-2 text-sm">Find a participant<input className={field} value={search} onChange={e => setSearch(e.target.value)} placeholder="Name or last four digits" /></label>
         <ul className="mt-3 divide-y divide-white/10">
-          {participants.filter(p => (p.name + " " + p.phoneEnd).toLowerCase().includes(search.toLowerCase())).sort((a,b)=>Number(Boolean(b.flag))-Number(Boolean(a.flag))).map(p => <li key={p.id} className="flex items-center justify-between gap-3 py-3 text-sm"><div><strong>{p.name} · {p.phoneEnd}</strong><p className="text-white/70">{p.status} · Day {p.day}</p>{p.flag && <p className="text-sm text-amber-200">{p.flag}</p>}</div><div className="flex flex-wrap gap-3"><Link className="inline-flex min-h-11 items-center underline" href={"/admin/participant/"+p.id}>Conversation</Link><button type="button" className="min-h-11 underline" onClick={() => {setScope(p.id);setConfirmed(false);document.getElementById("founder-heading")?.scrollIntoView({block:"start"});}}>Encourage</button></div></li>)}
+          {participants.filter(p => (p.name + " " + p.phoneEnd).toLowerCase().includes(search.toLowerCase())).sort((a,b)=>Number(Boolean(b.flag))-Number(Boolean(a.flag))).map(p => <li key={p.id} className="flex items-center justify-between gap-3 py-3 text-sm"><div><strong>{p.name} · {p.phoneEnd}</strong><p className="text-white/70">{p.status} · Day {p.day}</p>{p.flag && <p className="text-sm text-amber-200">{p.flag}</p>}</div><div className="flex flex-wrap gap-3"><Link className="inline-flex min-h-11 items-center underline" href={"/admin/participant/"+p.id}>Conversation</Link><button type="button" className="min-h-11 underline" onClick={() => {setScope(p.id);setImmediate(false);setConfirmed(false);document.getElementById("founder-heading")?.scrollIntoView({block:"start"});}}>Encourage</button></div></li>)}
         </ul>
         {!participants.length && <p className="mt-3 text-sm text-white/70">No eligible participants in the roster.</p>}
       </div>

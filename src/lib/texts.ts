@@ -138,7 +138,7 @@ export const texts = {
     return "You're not paused. Your texts are running as usual.";
   },
   menu() {
-    return "URGE: help right now. SLIP: log a slip. STATS: your progress. TIME 7am 8pm: change text times. PAUSE / RESUME: take a week off. PARTNER: add a partner. DELETE: erase your data.";
+    return "URGE: help right now. SLIP: log a slip. STATS: your progress. TIME 7am 8pm: change text times. PAUSE / RESUME: take a week off. PARTNER: add a partner. FOUNDER: extra personal notes. DELETE: erase your data.";
   },
   deleteConfirm() {
     return "This erases your account and everything you've sent, and it can't be undone. Reply DELETE again to confirm.";
