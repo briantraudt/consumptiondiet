@@ -33,7 +33,7 @@ After a short web form, everything happens by text.
 | Daily video and numbers | `/admin` |
 | Database schema | `supabase/migrations` |
 
-Daily prompts live in the `prompts` table (`habit_slug`, `day_number`, `body`), so they can be rewritten without a deploy. A habit/day with no prompt of its own falls back to the general track stored under `other`.
+Daily prompts use the curated 30-day curriculum in `src/lib/daily-prompts.ts`: nine supported habit tracks, each with ten tailored milestones and twenty shared days. Safe habit-specific rows in the `prompts` table (`habit_slug`, `day_number`, `body`) override the curated copy without a deploy. Rows under `other` override the custom-habit track. See [January launch checklist](./docs/2027-launch.md).
 
 ## Rules built in
 
@@ -78,7 +78,6 @@ See `.env.example`. All secrets are server-only.
 
 ## Not built yet
 
-- Habit-specific prompts for each habit (the general track covers every habit until then).
 - "Cut down" goals with a personal limit, for habits like sugar or social media.
 - Storing the person's own reason and slip plan and sending them back later.
 - RESTART (back to day 1) and continuing after day 30.
