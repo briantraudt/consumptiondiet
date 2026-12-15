@@ -6,3 +6,6 @@
 - Verify terms and privacy copy, SMS sender approval, billing, admin security (strong password, rate limiting/MFA), cron and live opt-out behavior. Run full tests, lint, build, independent review. Never send to actual participants during testing.
 
 - Camera test: allow camera/mic, record a short clip, stop, play it with sound, discard and retake, upload, confirm audience/date, save. Test permission denial, missing camera, native capture/file upload, retry, and verify camera/mic indicators turn off after stop/cancel. Confirm scheduled multi-recipient content is saved atomically, and no actual SMS is sent during testing.
+
+## Prelaunch admin recording setup (December 15, 2026)
+The additive `founder_outreach_private_video` migration was applied to the production project (no users or enrollments existed). Verified RLS, service-only access, and the private 50 MiB video bucket with no public object policies. This permits admin recording testing; it is not approval to launch the SMS program. Twilio, cron, AI/Stripe, live signed upload/playback, device tests, and independent launch review remain gates before inviting participants. Do not configure preview deployments to use the production secrets.
