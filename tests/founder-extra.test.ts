@@ -5,7 +5,7 @@ import { hashVideoToken, videoPath, VIDEO_PATH } from "@/lib/founder-video";
 import { founderMorning } from "@/lib/founder-message";
 
 const base = {
-  status:"active",start_date:"2027-01-01",offset_days:0,paid_at:null,trial_ends_on:"2027-01-07",
+  status:"active",habit_slug:"social-media",start_date:"2027-01-01",offset_days:0,paid_at:null,trial_ends_on:"2027-01-07",
   users:{timezone:"America/Chicago",sms_consent_at:"2026-12-31T20:00:00Z",sms_opted_out_at:null}
 } as EnrollmentRow;
 const now=new Date("2027-01-05T16:00:00Z");

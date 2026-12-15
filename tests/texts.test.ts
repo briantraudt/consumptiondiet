@@ -8,6 +8,9 @@ import { startLabel, texts } from "@/lib/texts";
 const samples: Record<string, string> = {
   intro: texts.intro(),
   webIntro: texts.webIntro({ firstName: 'Christopherson-Smith' }),
+  webConfirmAgain: texts.webConfirmAgain(),
+  continueSignup: texts.continueSignup(),
+  help: texts.help(),
   askHabitAgain: texts.askHabitAgain(),
   habitHeld: texts.habitHeld(),
   referral: texts.referral(TEXT_SCREENING.alcohol[0].referOnYes!),
@@ -121,7 +124,7 @@ describe("required wording", () => {
 
   it("gives a partner the same disclosures", () => {
     const welcome = texts.partnerWelcome({ firstName: "Sam" });
-    for (const part of ["Consumption Diet", "msgs/month", "Msg & data rates may apply", "Reply STOP", "HELP"]) {
+    for (const part of ["Consumption Diet", "msg/day", "Msg & data rates may apply", "Reply STOP", "HELP"]) {
       expect(welcome).toContain(part);
     }
   });

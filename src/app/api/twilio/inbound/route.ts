@@ -35,7 +35,7 @@ export async function POST(request: Request) {
   // Answer Twilio right away; do the work (and any reply) afterwards.
   after(async () => {
     try {
-      await handleInbound(from, body, sid);
+      await handleInbound(from, body, sid, new Date(), params.OptOutType === "HELP");
     } catch (err) {
       console.error("inbound text failed", err instanceof Error ? err.message : err);
     }

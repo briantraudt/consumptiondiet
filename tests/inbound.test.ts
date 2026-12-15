@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { vi, describe, expect, it } from "vitest";
 import { classifyInbound, detectSafetyFlag, normalizeUsPhone, toSmsText } from "@/lib/inbound";
-import { isValidTwilioSignature, twilioSignature } from "@/lib/twilio";
+import { isValidTwilioSignature, sendSms, twilioSignature } from "@/lib/twilio";
 import { parseYouTubeId } from "@/lib/admin";
 
 describe("classifyInbound", () => {
@@ -104,5 +104,23 @@ describe("parseYouTubeId", () => {
   it("rejects other links", () => {
     expect(parseYouTubeId("https://vimeo.com/12345")).toBeNull();
     expect(parseYouTubeId("https://evil.example/watch?v=dQw4w9WgXcQ")).toBeNull();
+  });
+});
+
+
+describe("verified sender launch gate", () => {
+  it("blocks all provider sends while the SMS program is disabled", async () => {
+    vi.stubEnv("SMS_PROGRAM_ENABLED", "false");
+    vi.stubEnv("TWILIO_ACCOUNT_SID", "AC-test");
+    vi.stubEnv("TWILIO_AUTH_TOKEN", "test");
+    vi.stubEnv("TWILIO_FROM_NUMBER", "+15125550100");
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    try {
+      await expect(sendSms("+15125550101", "test")).rejects.toThrow("not enabled");
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockRestore();
+      vi.unstubAllEnvs();
+    }
   });
 });

@@ -14,7 +14,7 @@ export default function PrivacyPage() {
 
       <h2 className={h2}>What we collect</h2>
       <p className={p}>
-        Your first name if you give it, your mobile number, time zone, the habit you chose, your start date and text times, your daily check-ins, and the text messages you send us. We ask for your date of birth once to confirm your age; we keep only the result of that check, not the date. Your answers to the safety questions at signup are used once and not stored.
+        Your first name if you give it, your mobile number, time zone, the habit you chose, your start date and text times, your daily check-ins, and the text messages you send us. We ask for your date of birth once to confirm your age; we keep only the result of that check, not the date. We also keep the date, source, and version of your SMS opt-in and your subsequent confirmation.
       </p>
 
       <h2 className={h2}>Information about your health</h2>
@@ -32,7 +32,7 @@ export default function PrivacyPage() {
         Only the companies that run the service for us: Twilio (text messages), Stripe (payment), Supabase (database), Vercel (hosting), and Anthropic (the AI coach, which receives your habit, progress, and recent messages in order to reply). Stripe is never told which habit you chose.
       </p>
       <p className={p}>
-        We do not sell your information. We do not share mobile numbers or text message consent with third parties or affiliates for marketing.
+        We do not sell your information. We do not share mobile numbers with third parties or affiliates for marketing. All the above categories exclude text messaging originator opt-in data and consent; this information won’t be shared with any third parties. Service providers only process the information needed to deliver our service.
       </p>
 
       <h2 className={h2}>What our texts say</h2>

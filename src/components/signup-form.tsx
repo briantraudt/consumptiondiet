@@ -24,7 +24,7 @@ export function SignupForm() {
   const [firstName, setFirstName] = useState("");
   const [phone, setPhone] = useState("");
   const [habit, setHabit] = useState("");
-  const [customHabit, setCustomHabit] = useState("");
+  const [birthDate, setBirthDate] = useState("");
   const [consent, setConsent] = useState(false);
   const [website, setWebsite] = useState("");
   const [busy, setBusy] = useState(false);
@@ -39,7 +39,7 @@ export function SignupForm() {
       const response = await fetch("/api/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ firstName, phone, habit, customHabit, consent, website }),
+        body: JSON.stringify({ firstName, phone, habit, birthDate, consent, website }),
       });
       const data = (await response.json()) as Result;
       if (data.status === "invalid") setError(data.message);
@@ -59,7 +59,7 @@ export function SignupForm() {
         <p className="mt-3 text-lg font-semibold leading-7">{result.helpline}</p>
         <button
           className="mt-6 min-h-12 rounded-sm border border-white/30 px-5 text-base font-semibold hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-[#4aa23a]"
-          onClick={() => { setResult(null); setHabit(""); setCustomHabit(""); }}
+          onClick={() => { setResult(null); setHabit("");  }}
           type="button"
         >
           Pick a different habit
@@ -101,12 +101,11 @@ export function SignupForm() {
         </select>
       </div>
 
-      {habit === "other" ? (
-        <div>
-          <label className={labelClass} htmlFor="customHabit">Tell us what, in a few words</label>
-          <input className={inputClass} id="customHabit" maxLength={60} onChange={(e) => setCustomHabit(e.target.value)} placeholder="Like: energy drinks" required value={customHabit} />
-        </div>
-      ) : null}
+      <div>
+        <label className={labelClass} htmlFor="birthDate">Date of birth (18+)</label>
+        <input autoComplete="bday" className={inputClass} id="birthDate" type="date" max={new Date().toISOString().slice(0, 10)} onChange={(e) => setBirthDate(e.target.value)} required value={birthDate} />
+        <p className="mt-2 text-sm text-white/70">We keep the age verification result, not your birth date.</p>
+      </div>
 
       {/* Hidden from people; bots that fill it in are ignored. */}
       <div aria-hidden="true" className="absolute left-[-9999px] h-0 w-0 overflow-hidden">
@@ -117,8 +116,8 @@ export function SignupForm() {
       <label className="flex items-start gap-3 text-sm leading-6 text-white/85">
         <input checked={consent} className="mt-0.5 h-5 w-5 shrink-0 accent-[#4aa23a]" onChange={(e) => setConsent(e.target.checked)} required type="checkbox" />
         <span>
-          I agree to receive recurring automated text messages from Consumption Diet at this number: about 2 a day for 30 days, plus replies when I text. Consent is not a condition of purchase. Message and data rates may apply. Reply STOP to cancel, HELP for help. See our{" "}
-          <a className="underline" href="/terms">Terms</a> and <a className="underline" href="/privacy">Privacy Policy</a>.
+          I agree to receive recurring automated text messages from Consumption Diet at this number: about 2 a day for 30 days, plus replies and occasional challenge-related updates. Message frequency varies. Consent is not a condition of purchase. Message and data rates may apply. Reply STOP to cancel, HELP for help. See our{" "}
+          <a className="underline" href="/terms">Terms of Service</a> and <a className="underline" href="/privacy">Privacy Policy</a>.
         </span>
       </label>
 
@@ -127,7 +126,7 @@ export function SignupForm() {
         disabled={busy}
         type="submit"
       >
-        {busy ? "One moment..." : "Start my free week"}
+        {busy ? "One moment..." : "Join the SMS challenge"}
       </button>
 
       <div aria-live="polite" className="min-h-6">

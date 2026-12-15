@@ -3,19 +3,27 @@
 
 import { smsReady } from "./config";
 import { liveEnrollment, type UserRow } from "./core";
-import { checkCustomHabit } from "./custom-habit";
 import { db } from "./db";
-import { getHabit, HELD_HABITS } from "./habits";
+import { isPilotHabit } from "./habits";
+import { ageOn } from "./parse";
+import { isValidDate, localNow } from "./time";
 import { normalizeUsPhone } from "./inbound";
 
 /** A ceiling on first texts triggered by the form, so it can't be used to flood numbers. */
 export const WEB_TEXTS_PER_HOUR = 60;
+export const WEB_CONSENT_VERSION = "2026-12-15-v1";
+
+export function validWebOptIn(user: UserRow): boolean {
+  return Boolean(user.age_confirmed_at && !user.age_gate_failed_at && !user.sms_opted_out_at &&
+    user.sms_web_opt_in_at && user.sms_web_opt_in_version === WEB_CONSENT_VERSION &&
+    isPilotHabit(String(user.convo_data?.habit ?? "")));
+}
 
 export type WebSignupInput = {
   firstName?: unknown;
   phone?: unknown;
   habit?: unknown;
-  customHabit?: unknown;
+  birthDate?: unknown;
   consent?: unknown;
   /** Hidden field. People leave it empty; bots fill it in. */
   website?: unknown;
@@ -50,31 +58,21 @@ export async function webSignup(input: WebSignupInput, now: Date = new Date()): 
   const phone = typeof input.phone === "string" ? normalizeUsPhone(input.phone) : null;
   if (!phone) return { status: "invalid", message: "Please enter a valid US mobile number." };
 
+  const birthDate = typeof input.birthDate === "string" ? input.birthDate : "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate) || !isValidDate(birthDate)) {
+    return { status: "invalid", message: "Enter a valid date of birth." };
+  }
+  const age = ageOn(birthDate, localNow(now, "Pacific/Honolulu").date);
+  if (age < 0 || age > 120) return { status: "invalid", message: "Enter a valid date of birth." };
+  if (age < 18) return { status: "invalid", message: "Consumption Diet is for adults 18 and over." };
+
   if (input.consent !== true) {
-    return { status: "invalid", message: "Please check the box so we can text you." };
+    return { status: "invalid", message: "Please check the box to opt in to the SMS challenge." };
   }
 
-  let habit = typeof input.habit === "string" ? input.habit : "";
-  let custom: string | null = null;
-  if (!getHabit(habit) || HELD_HABITS.has(habit)) {
-    return { status: "invalid", message: "Please pick what you want to quit." };
-  }
-  if (habit === "other") {
-    const typed = typeof input.customHabit === "string" ? input.customHabit.trim() : "";
-    if (typed.length < 2) return { status: "invalid", message: "Tell us what you want to quit in a few words." };
-    const result = await checkCustomHabit(typed);
-    if (result.outcome === "refer") {
-      if (!result.helpline) return { status: "invalid", message: "Try describing a habit you want to quit in a few plain words." };
-      return { status: "referral", message: result.message, helpline: result.helpline };
-    }
-    if (result.outcome === "map") {
-      if (HELD_HABITS.has(result.slug)) {
-        return { status: "invalid", message: "We're not running that challenge yet. Pick a different habit, or check back soon." };
-      }
-      habit = result.slug;
-    } else {
-      custom = result.label;
-    }
+  const habit = typeof input.habit === "string" ? input.habit : "";
+  if (!isPilotHabit(habit)) {
+    return { status: "invalid", message: "Please choose one of the currently available challenges." };
   }
 
   const supabase = db();
@@ -88,16 +86,28 @@ export async function webSignup(input: WebSignupInput, now: Date = new Date()): 
   if (user?.age_gate_failed_at) return { status: "invalid", message: "Consumption Diet is for adults 18 and over." };
 
   // Already partway through signing up by text: don't text them again from the form.
-  const midSignup = Boolean(user?.convo_state?.startsWith("ob_"));
+  const midSignup = Boolean(user?.convo_state?.startsWith("ob_") && validWebOptIn(user));
+  if (midSignup) return { status: "already_texted" };
+  if (user?.convo_state === "web_pending" && validWebOptIn(user)) {
+    if (!smsReady() || (await webTextsLastHour(now)) >= WEB_TEXTS_PER_HOUR) return { status: "waitlist" };
+    const { startFromWeb } = await import("./conversation");
+    return { status: (await startFromWeb(user)) ? "texted" : "already_texted" };
+  }
 
   const values = {
     first_name: firstName,
-    convo_state: midSignup ? user!.convo_state : "web_pending",
-    convo_data: midSignup ? user!.convo_data : { habit, custom },
+    convo_state: "web_pending",
+    convo_data: { habit, custom: null },
+    age_confirmed_at: now.toISOString(),
+    over_21: age >= 21,
+    sms_web_opt_in_at: now.toISOString(),
+    sms_web_opt_in_version: WEB_CONSENT_VERSION,
   };
   if (user) {
-    const { error } = await supabase.from("users").update(values).eq("id", user.id);
-    if (error) throw new Error(`Could not save signup: ${error.message}`);
+    const stateMatch = supabase.from("users").update(values).eq("id", user.id).is("sms_opted_out_at", null);
+    const { data: updated, error } = await (user.convo_state === null ? stateMatch.is("convo_state", null) : stateMatch.eq("convo_state", user.convo_state)).select("id");
+    if (error) throw new Error("Could not save signup.");
+    if (!updated?.length) return { status: "already_texted" };
     user = { ...user, ...values } as UserRow;
   } else {
     const { data: created, error } = await supabase.from("users").insert({ phone, ...values }).select("*").single();
@@ -105,10 +115,8 @@ export async function webSignup(input: WebSignupInput, now: Date = new Date()): 
     user = created as UserRow;
   }
 
-  if (midSignup) return { status: "already_texted" };
   if (!smsReady() || (await webTextsLastHour(now)) >= WEB_TEXTS_PER_HOUR) return { status: "waitlist" };
 
   const { startFromWeb } = await import("./conversation");
-  await startFromWeb(user);
-  return { status: "texted" };
+  return { status: (await startFromWeb(user)) ? "texted" : "already_texted" };
 }

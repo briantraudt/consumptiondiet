@@ -10,7 +10,8 @@ import { db } from "./db";
 import { founderMorning } from "./founder-message";
 import { getFounderMessage, purgeFounderMessages } from "./founder-store";
 import { dailyPrompt, safeDailyPrompt } from "./daily-prompts";
-import { WEB_TEXTS_PER_HOUR, webTextsLastHour } from "./web-signup";
+import { isPilotHabit } from "./habits";
+import { WEB_CONSENT_VERSION, WEB_TEXTS_PER_HOUR, webTextsLastHour } from "./web-signup";
 import { CHALLENGE_DAYS, dueSends, inWindow, type DueSend } from "./schedule";
 import { startLabel, texts } from "./texts";
 import { addDays, diffDays, localNow, timeToMinutes, type LocalNow } from "./time";
@@ -157,7 +158,7 @@ export async function runTick(now: Date = new Date()): Promise<TickSummary> {
   for (const e of (data ?? []) as EnrollmentRow[]) {
     summary.checked += 1;
     try {
-      if (e.users.sms_opted_out_at) continue;
+      if (!smsReady() || e.users.sms_opted_out_at || !e.users.sms_consent_at || !isPilotHabit(e.habit_slug)) continue;
       const local = localNow(now, e.users.timezone);
 
       if (e.status === "paused") {
@@ -298,6 +299,8 @@ async function textWaitingWebSignups(now: Date, summary: TickSummary): Promise<v
       .from("users")
       .select("*")
       .eq("convo_state", "web_pending")
+      .eq("sms_web_opt_in_version", WEB_CONSENT_VERSION)
+      .not("age_confirmed_at", "is", null)
       .is("sms_opted_out_at", null)
       .order("created_at", { ascending: true })
       .limit(Math.min(room, 20));
@@ -305,8 +308,7 @@ async function textWaitingWebSignups(now: Date, summary: TickSummary): Promise<v
     // Imported here because conversation.ts imports this file.
     const { startFromWeb } = await import("./conversation");
     for (const user of (data ?? []) as EnrollmentRow["users"][]) {
-      await startFromWeb(user);
-      summary.sent += 1;
+      if (await startFromWeb(user)) summary.sent += 1;
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

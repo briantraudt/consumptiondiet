@@ -8,6 +8,7 @@ A founder-led, SMS-first 30-day reset. Consume less. Live more. No engagement-ma
 - Existing habit-specific database prompts retain editorial priority. Invalid, overly long, or explicitly sensitive overrides fall back to curated copy.
 - No new personal data, schema, recurring subscription or new safety categories.
 
+Current SMS launch scope supersedes the earlier broader tracks above: social media, impulse shopping, and streaming only. See [Twilio readiness](twilio-toll-free-verification.md). Keep SMS_PROGRAM_ENABLED false pending verification.
 ## Required before inviting real participants
 - Independent code review, npm ci, npm test, npm run lint, npm run build.
 - Confirm Twilio sender approval/registration, inbound signatures, consent records, STOP/HELP, and actual handset delivery.

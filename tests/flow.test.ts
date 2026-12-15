@@ -63,12 +63,19 @@ function enrollment() {
   return state.db.tables.enrollments[0] as Record<string, unknown>;
 }
 
+const signupForm = { firstName: "Sam", phone: ME, habit: "social-media", birthDate: "1988-04-12", consent: true };
+
+async function startSignup(t: Date, habit = "social-media") {
+  state.db.now = t;
+  expect(await webSignup({ ...signupForm, habit }, t)).toEqual({ status: "texted" });
+}
+
 /** Sign up on Dec 31 for a Jan 1 start, texts at 7am and 8pm Central. */
-async function signUp(habit = "sugar"): Promise<void> {
+async function signUp(habit = "social-media"): Promise<void> {
   const t = at("2026-12-31", "14:15");
-  await text(ME, "BEGIN", t);
-  await text(ME, habit, t);
-  await text(ME, "04/12/1988 2:15pm", t);
+  await startSignup(t, habit);
+  await text(ME, "YES", t);
+  await text(ME, "2:15pm", t);
   await text(ME, "7am 8pm", t);
   await text(ME, "YES", t);
 }
@@ -77,6 +84,7 @@ beforeEach(() => {
   state.db = new FakeDb();
   state.sent = [];
   state.coachSays = "Take a short walk and text me after.";
+  process.env.SMS_PROGRAM_ENABLED = "true";
   process.env.TWILIO_FROM_NUMBER = "+15125550100";
   process.env.TWILIO_ACCOUNT_SID = "AC-test";
   process.env.TWILIO_AUTH_TOKEN = "test-token";
@@ -85,117 +93,69 @@ beforeEach(() => {
   delete process.env.FOUNDER_OUTREACH_ENABLED;
 });
 
-describe("signing up by text", () => {
-  it("enrolls someone in five replies with a free week", async () => {
+describe("signing up by text after voluntary adult web opt-in", () => {
+  it("returns only a signup link for an unsolicited BEGIN and never enrolls", async () => {
     const t = at("2026-12-31", "14:15");
-    expect((await text(ME, "BEGIN", t))[0]).toContain("What's the one habit you want to quit?");
-    expect((await text(ME, "sugar", t))[0]).toContain("date of birth");
-    expect((await text(ME, "04/12/1988 2:15pm", t))[0]).toContain("When do you want your texts?");
+    expect((await text(ME, "BEGIN", t))[0]).toContain("/start");
+    await text(ME, "YES", t);
+    await text(ME, "7am 8pm", t);
+    expect(state.db.tables.enrollments).toHaveLength(0);
+    expect(await tick(at("2027-01-01", "07:00"))).toEqual([]);
+  });
+  it("creates an enrollment only after both YES replies", async () => {
+    const t = at("2026-12-31", "14:15");
+    await startSignup(t);
+    expect(state.sent).toHaveLength(1);
+    expect(state.sent[0].body).toContain("Reply YES");
+    expect((await text(ME, "7am 8pm", t))[0]).toContain("Reply YES");
+    expect((await text(ME, "YES", t))[0]).toContain("What time is it for you right now?");
+    expect((await text(ME, "not sure", t))[0]).toContain("What time is it for you right now?");
+    expect((await text(ME, "2:15pm", t))[0]).toContain("When do you want your texts?");
     const consent = (await text(ME, "7am 8pm", t))[0];
     expect(consent).toContain("Morning text 7:00 AM, check-in 8:00 PM, starting tomorrow");
     expect(consent).toContain("First 7 days free");
+    expect((await text(ME, "okay", t))[0]).toContain("Reply YES to start");
+    expect(await tick(at("2027-01-01", "07:00"))).toEqual([]);
     expect(state.db.tables.enrollments).toHaveLength(0);
-
     const welcome = (await text(ME, "YES", t))[0];
     expect(welcome).toContain("You're in. Day 1 comes tomorrow at 7:00 AM");
-    expect(enrollment()).toMatchObject({
-      habit_slug: "sugar", status: "scheduled", start_date: "2027-01-01", trial_ends_on: "2027-01-07", paid_at: null,
-    });
-    expect(state.db.tables.users[0]).toMatchObject({
-      timezone: "America/Chicago", morning_time: "07:00", evening_time: "20:00", over_21: true, convo_state: null,
-    });
+    expect(enrollment()).toMatchObject({ habit_slug: "social-media", status: "scheduled", start_date: "2027-01-01", trial_ends_on: "2027-01-07" });
+    expect(state.db.tables.users[0]).toMatchObject({ timezone: "America/Chicago", morning_time: "07:00", evening_time: "20:00", over_21: true, convo_state: null });
     expect(state.db.tables.users[0].sms_consent_at).toBeTruthy();
   });
-
-  it("sends nothing recurring until they say YES", async () => {
+  it("lets them choose a later start date", async () => {
     const t = at("2026-12-31", "14:15");
-    await text(ME, "BEGIN", t);
-    await text(ME, "sugar", t);
-    await text(ME, "04/12/1988 2:15pm", t);
-    await text(ME, "7am 8pm", t);
-    expect((await text(ME, "maybe later", t))[0]).toContain("Reply YES to start");
-    expect(await tick(at("2027-01-01", "07:00"))).toEqual([]);
-  });
-
-  it("asks for the current time separately when it's missing", async () => {
-    const t = at("2026-12-31", "14:15");
-    await text(ME, "BEGIN", t);
-    await text(ME, "junk food", t);
-    expect((await text(ME, "04/12/1988", t))[0]).toContain("What time is it for you right now?");
-    expect((await text(ME, "2:15pm", t))[0]).toContain("When do you want your texts?");
-  });
-
-  it("keeps a typed habit that isn't one of ours, without repeating it back", async () => {
-    const t = at("2026-12-31", "14:15");
-    await text(ME, "BEGIN", t);
-    const reply = (await text(ME, "biting my nails", t))[0];
-    expect(reply).not.toContain("nails");
-    await text(ME, "04/12/1988 2:15pm", t);
-    await text(ME, "7am 8pm", t);
+    await startSignup(t);
     await text(ME, "YES", t);
-    expect(enrollment()).toMatchObject({ habit_slug: "other", custom_habit: "biting my nails" });
-  });
-
-  it("lets them pick a later start date", async () => {
-    const t = at("2026-12-31", "14:15");
-    await text(ME, "BEGIN", t);
-    await text(ME, "sugar", t);
-    await text(ME, "04/12/1988 2:15pm", t);
+    await text(ME, "2:15pm", t);
     expect((await text(ME, "6:30am 9pm 1/5", t))[0]).toContain("starting January 5");
-    await text(ME, "yes", t);
+    await text(ME, "YES", t);
     expect(enrollment()).toMatchObject({ start_date: "2027-01-05", trial_ends_on: "2027-01-11" });
-    expect(state.db.tables.users[0]).toMatchObject({ morning_time: "06:30", evening_time: "21:00" });
   });
-
-  it("turns away anyone under 18 and keeps turning them away", async () => {
+  it("blocks stale onboarding without a new web opt-in", async () => {
     const t = at("2026-12-31", "14:15");
-    await text(ME, "BEGIN", t);
-    await text(ME, "sugar", t);
-    expect((await text(ME, "06/01/2012 2:15pm", t))[0]).toContain("18 and over");
-    expect((await text(ME, "BEGIN", t))[0]).toContain("18 and over");
+    state.db.tables.users.push(state.db.newRow("users", { phone: ME, convo_state: "ob_consent", age_confirmed_at: t.toISOString(), convo_data: { habit: "alcohol", morning: 420, evening: 1200, startDate: "2027-01-01" } }));
+    expect((await text(ME, "YES", t))[0]).toContain("/start");
     expect(state.db.tables.enrollments).toHaveLength(0);
   });
-
-  it("refers someone whose body may depend on alcohol and stops there", async () => {
+  it("provides branded HELP without duplicating carrier-handled HELP", async () => {
     const t = at("2026-12-31", "14:15");
-    await text(ME, "BEGIN", t);
-    expect((await text(ME, "drinking", t))[0]).toContain("Quick safety check");
-    const referral = (await text(ME, "Y", t))[0];
-    expect(referral).toContain("talk to a doctor");
-    expect(referral).toContain("1-800-662-4357");
-    expect(state.db.tables.users[0].convo_state).toBeNull();
-    expect(state.db.tables.enrollments).toHaveLength(0);
+    expect((await text(ME, "HELP", t))[0]).toContain("hello@consumptiondiet.com");
+    const count = state.sent.length;
+    await handleInbound(ME, "HELP", "SM-carrier-help", t, true);
+    expect(state.sent).toHaveLength(count);
   });
-
-  it("requires 21 for the alcohol challenge", async () => {
-    const t = at("2026-12-31", "14:15");
-    await text(ME, "BEGIN", t);
-    await text(ME, "alcohol", t);
-    await text(ME, "N", t);
-    expect((await text(ME, "06/01/2007 2:15pm", t))[0]).toContain("21 and over");
-    expect((await text(ME, "sugar", t))[0]).toContain("When do you want your texts?");
-  });
-
-  it("holds weed back and refers hard drugs to a doctor", async () => {
-    const t = at("2026-12-31", "14:15");
-    await text(ME, "BEGIN", t);
-    expect((await text(ME, "weed", t))[0]).toContain("not running that challenge yet");
-    expect((await text(ME, "oxycodone", t))[0]).toContain("doctor");
-    expect(state.db.tables.enrollments).toHaveLength(0);
-  });
-
   it("asks a returning person to pay before a second challenge starts", async () => {
     await signUp();
     enrollment().status = "completed";
     const t = at("2027-02-10", "14:15");
-    await text(ME, "BEGIN", t);
-    await text(ME, "shopping", t);
+    await startSignup(t, "shopping");
+    await text(ME, "YES", t);
+    await text(ME, "2:15pm", t);
     expect((await text(ME, "7am 8pm", t))[0]).toContain("30 days is $31");
-    const reply = (await text(ME, "YES", t))[0];
-    expect(reply).toContain("/pay/");
+    expect((await text(ME, "YES", t))[0]).toContain("/pay/");
     const second = state.db.tables.enrollments[1];
     expect(second).toMatchObject({ status: "pending_payment", trial_ends_on: null });
-
     await recordPayment(second.id as string, null, at("2027-02-12", "09:00"));
     expect(second).toMatchObject({ status: "scheduled", start_date: "2027-02-13" });
   });
@@ -203,17 +163,15 @@ describe("signing up by text", () => {
 
 describe("the daily loop", () => {
   it("prefers a safe habit-specific editorial override", async () => {
-    await signUp();
-    expect(enrollment().habit_slug).toBe("sugar");
-    state.db.tables.prompts.push({ habit_slug: "sugar", day_number: 1, body: "Make a plan for a quiet morning." });
+    expect(enrollment().habit_slug).toBe("social-media");
+    state.db.tables.prompts.push({ habit_slug: "social-media", day_number: 1, body: "Make a plan for a quiet morning." });
     expect(await tick(at("2027-01-01", "07:00"))).toEqual(["me: Day 1/30: Make a plan for a quiet morning. Reply 1 if you're in."]);
   });
 
   it("falls back to curated content for a sensitive override", async () => {
-    await signUp();
-    expect(enrollment().habit_slug).toBe("sugar");
-    state.db.tables.prompts.push({ habit_slug: "sugar", day_number: 1, body: "Avoid alcohol today." });
-    expect(await tick(at("2027-01-01", "07:00"))).toEqual(["me: Day 1/30: Choose a specific optional treat you want to change. Keep regular, satisfying meals in your day. Reply 1 if you're in."]);
+    expect(enrollment().habit_slug).toBe("social-media");
+    state.db.tables.prompts.push({ habit_slug: "social-media", day_number: 1, body: "Avoid alcohol today." });
+    expect(await tick(at("2027-01-01", "07:00"))).toEqual(["me: Day 1/30: Pick one reason you want your attention back. Write it down where you'll see it tomorrow. Reply 1 if you're in."]);
   });
 
   beforeEach(() => signUp());
@@ -221,7 +179,7 @@ describe("the daily loop", () => {
   it("sends the morning prompt once, at the chosen time", async () => {
     expect(await tick(at("2027-01-01", "06:45"))).toEqual([]);
     const morning = await tick(at("2027-01-01", "07:00"));
-    expect(morning).toEqual(["me: Day 1/30: Choose a specific optional treat you want to change. Keep regular, satisfying meals in your day. Reply 1 if you're in."]);
+    expect(morning).toEqual(["me: Day 1/30: Pick one reason you want your attention back. Write it down where you'll see it tomorrow. Reply 1 if you're in."]);
     expect(await tick(at("2027-01-01", "07:15"))).toEqual([]);
     expect(enrollment().status).toBe("active");
   });
@@ -395,8 +353,7 @@ describe("accountability partner", () => {
 
   it("invites by a forwarded code, and the partner opts in from their own phone", async () => {
     const t = at("2027-01-01", "12:00");
-    expect(await text(ME, "PARTNER", t)).toEqual(["What's your first name? Your partner will see it so they know who it's from."]);
-    const invite = await text(ME, "Sam", t);
+    const invite = await text(ME, "PARTNER", t);
     expect(invite).toHaveLength(2);
     const code = invite[1].match(/PARTNER (\d{5})/)?.[1] as string;
     expect(invite[1]).toContain("to (512) 555-0100");
@@ -420,8 +377,7 @@ describe("accountability partner", () => {
 
   it("stops texting a partner who opts out", async () => {
     const t = at("2027-01-01", "12:00");
-    await text(ME, "PARTNER", t);
-    const code = (await text(ME, "Sam", t))[1].match(/PARTNER (\d{5})/)?.[1] as string;
+    const code = (await text(ME, "PARTNER", t))[1].match(/PARTNER (\d{5})/)?.[1] as string;
     await text(FRIEND, `PARTNER ${code}`, t);
     await text(FRIEND, "STOP", t);
     const before = state.sent.filter((m) => m.to === FRIEND).length;
@@ -474,7 +430,7 @@ describe("opting out and deleting", () => {
 
 describe("people we don't know", () => {
   it("explains itself once a day to a stranger", async () => {
-    expect((await text(FRIEND, "who is this", at("2027-01-01", "12:00")))[0]).toContain("Text BEGIN to start");
+    expect((await text(FRIEND, "who is this", at("2027-01-01", "12:00")))[0]).toContain("/start");
     expect(await text(FRIEND, "??", at("2027-01-01", "12:01"))).toEqual([]);
   });
 
@@ -492,14 +448,8 @@ describe("people we don't know", () => {
 });
 
 describe("nothing we send names a habit", () => {
-  it("holds across a whole alcohol signup and first week", async () => {
-    const t = at("2026-12-31", "14:15");
-    await text(ME, "BEGIN", t);
-    await text(ME, "alcohol", t);
-    await text(ME, "N", t);
-    await text(ME, "04/12/1988 2:15pm", t);
-    await text(ME, "7am 8pm", t);
-    await text(ME, "YES", t);
+  it("holds across a whole pilot signup and first week", async () => {
+    await signUp();
     for (let day = 1; day <= 8; day += 1) {
       const date = `2027-01-0${day}`;
       await tick(at(date, "07:00"));
@@ -515,21 +465,22 @@ describe("nothing we send names a habit", () => {
 });
 
 describe("signing up on the website", () => {
-  const form = { firstName: "Sam", phone: "(512) 555-0101", habit: "sugar", consent: true };
+  const form = signupForm;
 
   it("saves the person and texts them once, then finishes by text", async () => {
     const t = at("2026-12-31", "14:15");
     state.db.now = t;
     expect(await webSignup(form, t)).toEqual({ status: "texted" });
-    expect(state.sent.map((m) => m.to)).toEqual([ME, ME]);
+    expect(state.sent.map((m) => m.to)).toEqual([ME]);
     expect(state.sent[0].body).toContain("Consumption Diet: Hi Sam, thanks for signing up.");
-    expect(state.sent[0].body).toContain("Reply STOP to cancel");
-    expect(state.sent[1].body).toContain("date of birth");
+    expect(state.sent[0].body).toContain("STOP to cancel");
+    expect(state.sent[0].body).toContain("Reply YES");
 
-    await text(ME, "04/12/1988 2:15pm", t);
+    await text(ME, "YES", t);
+    await text(ME, "2:15pm", t);
     await text(ME, "7am 8pm", t);
     await text(ME, "YES", t);
-    expect(enrollment()).toMatchObject({ habit_slug: "sugar", status: "scheduled", start_date: "2027-01-01" });
+    expect(enrollment()).toMatchObject({ habit_slug: "social-media", status: "scheduled", start_date: "2027-01-01" });
     expect(state.db.tables.users[0]).toMatchObject({ first_name: "Sam", convo_state: null });
   });
 
@@ -540,30 +491,31 @@ describe("signing up on the website", () => {
     expect(await webSignup(form, at("2026-12-31", "14:20"))).toEqual({ status: "already_texted" });
     await tick(at("2027-01-01", "12:00"));
     await tick(at("2027-01-02", "12:00"));
-    expect(state.sent).toHaveLength(2);
+    expect(state.sent).toHaveLength(1);
     expect(state.db.tables.enrollments).toHaveLength(0);
   });
 
-  it("asks the safety question first for a habit that has one", async () => {
+  it("rejects every deferred category without storing or texting", async () => {
     const t = at("2026-12-31", "14:15");
-    state.db.now = t;
-    await webSignup({ ...form, habit: "alcohol" }, t);
-    expect(state.sent[1].body).toContain("Quick safety check");
-    for (const m of state.sent) expect(namesSensitiveHabit(m.body), m.body).toBe(false);
+    for (const habit of ["alcohol", "nicotine", "weed", "porn", "gambling", "other", "sugar", "junk-food", "unknown"]) {
+      expect(await webSignup({ ...form, habit }, t)).toMatchObject({ status: "invalid" });
+    }
+    expect(state.db.tables.users).toHaveLength(0);
+    expect(state.sent).toHaveLength(0);
   });
 
   it("keeps people on a list until texting is switched on, then texts them during the day", async () => {
-    delete process.env.TWILIO_ACCOUNT_SID;
+    process.env.SMS_PROGRAM_ENABLED = "false";
     const t = at("2026-12-01", "22:00");
     state.db.now = t;
     expect(await webSignup(form, t)).toEqual({ status: "waitlist" });
     expect(state.sent).toHaveLength(0);
-    expect(state.db.tables.users[0]).toMatchObject({ first_name: "Sam", convo_state: "web_pending", convo_data: { habit: "sugar", custom: null } });
+    expect(state.db.tables.users[0]).toMatchObject({ first_name: "Sam", convo_state: "web_pending", convo_data: { habit: "social-media", custom: null } });
 
-    process.env.TWILIO_ACCOUNT_SID = "AC-test";
+    process.env.SMS_PROGRAM_ENABLED = "true";
     expect(await tick(at("2026-12-20", "07:00"))).toEqual([]); // too early in the day
     const sent = await tick(at("2026-12-20", "10:00"));
-    expect(sent).toHaveLength(2);
+    expect(sent).toHaveLength(1);
     expect(sent[0]).toContain("Hi Sam, thanks for signing up.");
     expect(await tick(at("2026-12-20", "10:15"))).toEqual([]);
   });
@@ -575,23 +527,28 @@ describe("signing up on the website", () => {
     expect(await webSignup({ ...form, phone: "555-0101" }, t)).toMatchObject({ status: "invalid" });
     expect(await webSignup({ ...form, consent: false }, t)).toMatchObject({ status: "invalid" });
     expect(await webSignup({ ...form, habit: "weed" }, t)).toMatchObject({ status: "invalid" });
-    expect(await webSignup({ ...form, habit: "other", customHabit: "weed" }, t)).toMatchObject({ status: "invalid" });
-    expect(await webSignup({ ...form, habit: "other", customHabit: "oxycodone" }, t)).toMatchObject({ status: "referral" });
+    for (const birthDate of ["", "2012-01-01", "2028-01-01", "1988-02-30", "1900-01-01", undefined]) {
+      expect(await webSignup({ ...form, birthDate }, t)).toMatchObject({ status: "invalid" });
+    }
     expect(await webSignup({ ...form, website: "http://spam.example" }, t)).toEqual({ status: "waitlist" });
     expect(state.db.tables.users).toHaveLength(0);
     expect(state.sent).toHaveLength(0);
   });
 
-  it("moves a typed habit onto the matching challenge, or keeps it as their own", async () => {
+  it("retains the opt-in evidence without ever persisting the date of birth", async () => {
     const t = at("2026-12-31", "14:15");
-    state.db.now = t;
-    await webSignup({ ...form, habit: "other", customHabit: "TikTok" }, t);
-    expect(state.db.tables.users[0].convo_data).toMatchObject({ habit: "social-media" });
-    await webSignup({ ...form, phone: "512-555-0202", habit: "other", customHabit: "biting my nails" }, t);
-    await text(FRIEND, "04/12/1988 2:15pm", t);
-    await text(FRIEND, "7am 8pm", t);
-    await text(FRIEND, "YES", t);
-    expect(state.db.tables.enrollments[0]).toMatchObject({ habit_slug: "other", custom_habit: "biting my nails" });
+    await signUp();
+    const user = state.db.tables.users[0];
+    expect(user.sms_web_opt_in_at).toBe(t.toISOString());
+    expect(user.sms_web_opt_in_version).toBe("2026-12-15-v1");
+    expect(user.sms_consent_at).toBeTruthy();
+    expect(JSON.stringify(state.db.tables)).not.toContain("1988-04-12");
+  });
+
+  it("does not text old waitlist entries without current consent", async () => {
+    state.db.tables.users.push(state.db.newRow("users", { phone: ME, convo_state: "web_pending", convo_data: { habit: "social-media" } }));
+    expect(await tick(at("2027-01-01", "10:00"))).toEqual([]);
+    expect(state.sent).toHaveLength(0);
   });
 
   it("won't text a number that opted out or already has a challenge", async () => {
@@ -622,13 +579,14 @@ describe("signing up on the website", () => {
     process.env.TWILIO_ACCOUNT_SID = "AC-test";
     const replies = await text(ME, "BEGIN", t);
     expect(replies[0]).toContain("Hi Sam");
-    expect(replies[1]).toContain("date of birth");
+    expect(replies).toHaveLength(1);
+    expect(replies[0]).toContain("Reply YES");
   });
 });
 
 describe("founder outreach",()=>{
   it("requires explicit extra consent, sends once per day, and honors OFF and STOP",async()=>{
-    await signUp("social media");
+    await signUp("social-media");
     process.env.FOUNDER_OUTREACH_ENABLED="true";
     await tick(at("2027-01-01","07:00"));
     const t=at("2027-01-01","10:00");
@@ -648,7 +606,7 @@ describe("founder outreach",()=>{
     expect(await sendFounderExtra(await current(),"Keep going.","",at("2027-01-02","10:00"))).toBe("ineligible");
   });
   it("includes the founder note in the existing morning text",async()=>{
-    await signUp("social media");
+    await signUp("social-media");
     process.env.FOUNDER_OUTREACH_ENABLED="true";
     state.db.tables.founder_messages.push({send_date:"2027-01-01",scope_key:"all",enrollment_id:null,note:"I'm rooting for you.",youtube_id:null,video_path:null});
     const morning=await tick(at("2027-01-01","07:00"));
@@ -656,7 +614,7 @@ describe("founder outreach",()=>{
     expect(morning[0]).toContain("Reply 1");
   });
   it("approves a video challenge only from the enrolled phone and hides the verification code in logs",async()=>{
-    await signUp("social media");
+    await signUp("social-media");
     process.env.FOUNDER_OUTREACH_ENABLED="true";
     state.db.tables.founder_video_verifications.push({enrollment_id:enrollment().id,code:"ABCDEF012345",expires_at:"2027-01-01T18:00:00Z",approved_at:null});
     const t=at("2027-01-01","10:00");

@@ -4,6 +4,7 @@
 import { appUrl } from "./config";
 import { db } from "./db";
 import { addDays, diffDays } from "./time";
+import { isPilotHabit } from "./habits";
 import { sendSms } from "./twilio";
 
 export type UserRow = {
@@ -14,6 +15,8 @@ export type UserRow = {
   morning_time: string;
   evening_time: string;
   sms_consent_at: string | null;
+  sms_web_opt_in_at: string | null;
+  sms_web_opt_in_version: string | null;
   sms_opted_out_at: string | null;
   convo_state: string | null;
   convo_data: Record<string, unknown>;
@@ -125,12 +128,13 @@ export async function textPerson(
 }
 
 export async function textUser(e: EnrollmentRow, kind: MessageKind, body: string): Promise<void> {
+  if (!isPilotHabit(e.habit_slug)) return;
   await textPerson(e.users, kind, body, e.id);
 }
 
 export async function textPartner(e: EnrollmentRow, kind: MessageKind, body: string): Promise<void> {
   const p = activePartner(e);
-  if (!p) return;
+  if (!p || !isPilotHabit(e.habit_slug)) return;
   const sid = await sendSms(p.phone, body);
   await logMessage({ partnerId: p.id, enrollmentId: e.id, direction: "out", kind, body, sid });
 }
