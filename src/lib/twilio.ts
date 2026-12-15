@@ -1,9 +1,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { requireEnv } from "./config";
+import { requireEnv, smsReady } from "./config";
 import { toSmsText } from "./inbound";
 
 /** Send one text. Returns Twilio's message id. */
 export async function sendSms(to: string, body: string): Promise<string> {
+  if (!smsReady()) throw new Error("The SMS program is not enabled.");
   const accountSid = requireEnv("TWILIO_ACCOUNT_SID");
   const authToken = requireEnv("TWILIO_AUTH_TOKEN");
   const params = new URLSearchParams({ To: to, Body: toSmsText(body) });

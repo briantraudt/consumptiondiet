@@ -10,11 +10,11 @@ export default function TermsPage() {
   return (
     <PageShell>
       <h1 className="text-4xl font-semibold">Terms</h1>
-      <p className={p}>Last updated November 17, 2026.</p>
+      <p className={p}>Last updated December 15, 2026.</p>
 
       <h2 className={h2}>What this is</h2>
       <p className={p}>
-        Consumption Diet is a 30-day challenge delivered by text message. You pick one habit to quit. We send a daily prompt, an evening check-in, and replies from an AI coach when you text us. A scheduled morning text may include an optional founder-written note or video link. The founder is not a live support or medical service.
+        Consumption Diet is a 30-day challenge delivered by text message. The initial SMS program offers challenges for social media, impulse shopping, and streaming. Other challenges are not currently offered by SMS. We send a daily prompt, an evening check-in, and replies from an AI coach when you text us. A scheduled morning text may include an optional founder-written note or video link. The founder is not a live support or medical service.
       </p>
 
       <h2 className={h2}>What this is not</h2>
@@ -24,12 +24,12 @@ export default function TermsPage() {
 
       <h2 className={h2}>Text messages</h2>
       <p className={p}>
-        You join by signing up on our website, or by texting BEGIN to our number, and replying YES when asked. By checking the box on our signup form or replying YES you agree to receive recurring automated text messages from Consumption Diet at that number: about 2 a day for 30 days, plus replies when you text us. Consent is not a condition of any purchase. Message frequency varies. You may separately opt in by texting FOUNDER ON to receive up to one additional personal message per day during your active challenge. FOUNDER OFF stops these additional messages; STOP stops all messages. Message and data rates may apply. Reply STOP at any time to cancel. Reply HELP for help, or email hello@consumptiondiet.com. Carriers are not liable for delayed or undelivered messages.
+        You join voluntarily on our website after confirming you are at least 18 and checking the SMS opt-in box. Texting BEGIN only returns the signup link; it does not enroll you. Reply YES to the first message to verify your number, then select your schedule and reply YES to start recurring automated texts from Consumption Diet: about 2 a day for 30 days, plus replies and occasional challenge-related updates. Consent is not a condition of any purchase. Message frequency varies. You may separately opt in by texting FOUNDER ON to receive up to one additional personal message per day during your active challenge. FOUNDER OFF stops these additional messages; STOP stops all messages. Message and data rates may apply. Reply STOP at any time to cancel. Reply HELP for help, or email hello@consumptiondiet.com. Carriers are not liable for delayed or undelivered messages.
       </p>
 
       <h2 className={h2}>Accountability partners</h2>
       <p className={p}>
-        If you want a partner, we give you an invitation to forward yourself. We never text someone because another person gave us their number. A partner joins by texting the code from their own phone, gets a short text when you miss a day plus a Sunday summary (about 8 messages a month), and can reply STOP at any time. Partners are never told which habit you chose.
+        If you want a partner, we give you an invitation to forward yourself. We never text someone because another person gave us their number. An adult partner voluntarily joins by texting the code from their own phone after reading the invitation, gets up to one text a day plus a Sunday summary, and can reply STOP at any time. Partners are never told which habit you chose.
       </p>
 
       <h2 className={h2}>Price and refunds</h2>
@@ -39,7 +39,7 @@ export default function TermsPage() {
 
       <h2 className={h2}>Who can use it</h2>
       <p className={p}>
-        You must be 18 or older and have a US mobile number. We ask for your date of birth to confirm your age. Some challenges are for people 21 and older.
+        You must be 18 or older and have a US mobile number. We ask for your date of birth to confirm your age. We keep only the result of the age check, not the date of birth.
       </p>
 
       <h2 className={h2}>Contact</h2>

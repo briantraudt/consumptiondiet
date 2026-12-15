@@ -51,3 +51,8 @@ jobs:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           cat docs/withings-schema.sql tests/withings-schema-assert.sql | docker exec -i "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres
+      - name: Verify SMS opt-in evidence schema
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          cat supabase/migrations/20261215174111_sms_web_consent.sql tests/sms-consent-schema-assert.sql | docker exec -i "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres

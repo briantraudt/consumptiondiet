@@ -13,13 +13,13 @@ import {
   logMessage, partnerOf, pauseEnrollment, payUrl, resumeEnrollment, sentSystemTextRecently,
   textPartner, textPerson, textUser, type EnrollmentRow, type PartnerRow, type UserRow,
 } from "./core";
-import { checkCustomHabit } from "./custom-habit";
 import { db } from "./db";
 import { habitPhrase } from "./engine";
-import { getHabit, HELD_HABITS, TEXT_SCREENING } from "./habits";
+import { getHabit, isPilotHabit } from "./habits";
+import { validWebOptIn } from "./web-signup";
 import { classifyInbound, detectSafetyFlag } from "./inbound";
 import {
-  ageOn, defaultStartDate, detectOptOutIntent, guessTimeZone, minutesToTime, parseBirthDate,
+  defaultStartDate, detectOptOutIntent, guessTimeZone, minutesToTime,
   parseCommand, parseStartDate, parseTimePair, type Command,
 } from "./parse";
 import { CHALLENGE_DAYS } from "./schedule";
@@ -63,15 +63,6 @@ async function setConvo(user: UserRow, state: string | null, data: Onboarding = 
   user.convo_data = data;
 }
 
-function isYes(body: string): boolean {
-  return ["y", "yes", "yes.", "yep", "yeah", "agree", "i agree", "ok", "okay"].includes(body.trim().toLowerCase());
-}
-
-function yesNo(body: string): boolean | null {
-  const intent = classifyInbound(body);
-  return intent === "yes" ? true : intent === "no" ? false : null;
-}
-
 // ---------------------------------------------------------------- signing up
 
 async function begin(user: UserRow, now: Date): Promise<void> {
@@ -84,128 +75,53 @@ async function begin(user: UserRow, now: Date): Promise<void> {
     await sendStatus(e, now);
     return;
   }
-  // They already told us their habit on the website.
-  if (user.convo_state === "web_pending" && (user.convo_data as Onboarding).habit) {
+  if (user.convo_state === "web_pending" && validWebOptIn(user)) {
     await startFromWeb(user);
     return;
   }
-  await setConvo(user, "ob_habit", {});
+  if (user.convo_state?.startsWith("ob_") && validWebOptIn(user)) {
+    await textPerson(user, "onboarding", texts.continueSignup());
+    return;
+  }
+  await setConvo(user, null);
   await textPerson(user, "onboarding", texts.intro());
 }
 
-/**
- * First texts to someone who signed up on the website: the required program
- * details, then the next question. Nothing more is sent unless they reply.
- */
-export async function startFromWeb(user: UserRow): Promise<void> {
-  const data = user.convo_data as Onboarding;
+/** One confirmation text, only after documented adult web opt-in. */
+export async function startFromWeb(user: UserRow): Promise<boolean> {
+  if (user.convo_state !== "web_pending" || !validWebOptIn(user)) return false;
+  // Claim this state before sending so repeated form submissions and ticks cannot
+  // independently send a first text. Ambiguous failures require explicit support.
+  const { data, error } = await db().from("users").update({ convo_state: "ob_web_confirm" })
+    .eq("id", user.id).eq("convo_state", "web_pending")
+    .eq("sms_web_opt_in_at", user.sms_web_opt_in_at).is("sms_opted_out_at", null).select("id");
+  if (error) throw new Error("Could not reserve signup confirmation.");
+  if (!data?.length) return false;
+  user.convo_state = "ob_web_confirm";
   await textPerson(user, "onboarding", texts.webIntro({ firstName: user.first_name?.trim() || "there" }));
-  await askNext(user, { habit: data.habit, custom: data.custom ?? null, screenIndex: 0 });
+  return true;
 }
 
-/** After the habit is settled, ask whatever comes next. */
-async function askNext(user: UserRow, data: Onboarding): Promise<void> {
-  const screens = TEXT_SCREENING[data.habit ?? ""] ?? [];
-  const index = data.screenIndex ?? 0;
-  if (index < screens.length) {
-    await setConvo(user, "ob_screen", { ...data, screenIndex: index });
-    await textPerson(user, "onboarding", screens[index].question);
+async function onboardWebConfirm(user: UserRow, body: string): Promise<void> {
+  if (body.trim().toUpperCase() !== "YES") {
+    await textPerson(user, "onboarding", texts.webConfirmAgain());
     return;
   }
-  if (!user.age_confirmed_at) {
-    await setConvo(user, "ob_birth", data);
-    await textPerson(user, "onboarding", texts.askBirthDateAndTime());
-    return;
-  }
-  if (data.habit === "alcohol" && !user.over_21) {
-    await setConvo(user, "ob_habit", {});
-    await textPerson(user, "onboarding", texts.under21());
-    return;
-  }
-  await setConvo(user, "ob_times", data);
-  const note = data.note ? `${data.note} ` : "";
-  await textPerson(user, "onboarding", `${note}${texts.askTimes()}`);
+  await setConvo(user, "ob_now", user.convo_data as Onboarding);
+  await textPerson(user, "onboarding", texts.askTimeNow());
 }
 
-async function onboardHabit(user: UserRow, body: string): Promise<void> {
-  const typed = body.trim();
-  if (typed.length < 2) {
-    await textPerson(user, "onboarding", texts.askHabitAgain());
-    return;
-  }
-  const result = await checkCustomHabit(typed);
-  if (result.outcome === "refer") {
-    if (!result.helpline) {
-      // Not something we can run a challenge for. Let them try again.
-      await textPerson(user, "onboarding", texts.askHabitAgain());
-      return;
-    }
-    // Needs a doctor or real support, not a text challenge. Signup stops here.
-    await setConvo(user, null);
-    await textPerson(user, "safety", texts.referral(result));
-    return;
-  }
-  const habit = result.outcome === "map" ? result.slug : "other";
-  if (HELD_HABITS.has(habit) || !getHabit(habit)) {
-    await textPerson(user, "onboarding", texts.habitHeld());
-    return;
-  }
-  await askNext(user, { habit, custom: result.outcome === "custom" ? result.label : null, screenIndex: 0 });
-}
-
-async function onboardScreen(user: UserRow, body: string): Promise<void> {
-  const data = user.convo_data as Onboarding;
-  const screen = (TEXT_SCREENING[data.habit ?? ""] ?? [])[data.screenIndex ?? 0];
-  const answer = yesNo(body);
-  if (!screen || answer === null) {
-    await textPerson(user, "onboarding", texts.askAnswerYesNo());
-    return;
-  }
-  if (answer && screen.referOnYes) {
-    // Answers aren't stored. Signup stops here and nothing more is sent.
-    await setConvo(user, null);
-    await textPerson(user, "safety", texts.referral(screen.referOnYes));
-    return;
-  }
-  await askNext(user, {
-    ...data,
-    screenIndex: (data.screenIndex ?? 0) + 1,
-    note: answer && screen.noteOnYes ? screen.noteOnYes : data.note,
-  });
-}
-
-async function onboardBirth(user: UserRow, body: string, now: Date): Promise<void> {
-  const data = user.convo_data as Onboarding;
-  const awaitingTimeOnly = user.convo_state === "ob_now";
-
-  if (!awaitingTimeOnly) {
-    const birth = parseBirthDate(body);
-    if (!birth) {
-      await textPerson(user, "onboarding", texts.askBirthDateAgain());
-      return;
-    }
-    const age = ageOn(birth, now.toISOString().slice(0, 10));
-    if (age < 18) {
-      // Only the fact that the check failed is kept, never the birth date.
-      await db().from("users").update({ age_gate_failed_at: now.toISOString(), convo_state: null, convo_data: {} }).eq("id", user.id);
-      await textPerson(user, "onboarding", texts.under18());
-      return;
-    }
-    const over21 = age >= 21;
-    await db().from("users").update({ age_confirmed_at: now.toISOString(), over_21: over21 }).eq("id", user.id);
-    user.age_confirmed_at = now.toISOString();
-    user.over_21 = over21;
-  }
-
+async function onboardTimeZone(user: UserRow, body: string, now: Date): Promise<void> {
   const zone = guessTimeZone(body, now, user.phone);
   if (!zone) {
-    await setConvo(user, "ob_now", data);
-    await textPerson(user, "onboarding", awaitingTimeOnly ? texts.askTimeNowAgain() : texts.askTimeNow());
+    await textPerson(user, "onboarding", texts.askTimeNowAgain());
     return;
   }
-  await db().from("users").update({ timezone: zone }).eq("id", user.id);
+  const { error } = await db().from("users").update({ timezone: zone }).eq("id", user.id);
+  if (error) throw new Error("Could not save time zone.");
   user.timezone = zone;
-  await askNext(user, data);
+  await setConvo(user, "ob_times", user.convo_data as Onboarding);
+  await textPerson(user, "onboarding", texts.askTimes());
 }
 
 async function onboardTimes(user: UserRow, body: string, now: Date): Promise<void> {
@@ -232,7 +148,7 @@ async function onboardTimes(user: UserRow, body: string, now: Date): Promise<voi
 
 async function onboardConsent(user: UserRow, body: string, now: Date): Promise<void> {
   const data = user.convo_data as Onboarding;
-  if (!isYes(body) || !data.habit || data.morning == null || data.evening == null || !data.startDate) {
+  if (!validWebOptIn(user) || body.trim().toUpperCase() !== "YES" || !data.habit || data.morning == null || data.evening == null || !data.startDate) {
     await textPerson(user, "onboarding", texts.consentAgain());
     return;
   }
@@ -379,7 +295,7 @@ async function acceptPartner(sender: UserRow, code: string, now: Date): Promise<
   }
   const { data: rows } = await supabase.from("enrollments").select(ENROLLMENT_SELECT).eq("id", partner.enrollment_id).limit(1);
   const e = rows?.[0] as EnrollmentRow | undefined;
-  if (!e) {
+  if (!e || !isPilotHabit(e.habit_slug) || !e.users.sms_consent_at || e.users.sms_opted_out_at) {
     await textPerson(sender, "system", texts.partnerCodeUnknown());
     return;
   }
@@ -512,11 +428,11 @@ async function runCommand(e: EnrollmentRow, command: Command, now: Date): Promis
 
 // ---------------------------------------------------------------- entry point
 
-export async function handleInbound(from: string, body: string, sid: string, now: Date = new Date()): Promise<void> {
+export async function handleInbound(from: string, body: string, sid: string, now: Date = new Date(), carrierHandledHelp = false): Promise<void> {
   if (!/^\+1\d{10}$/.test(from)) return; // US numbers only
 
   const user = await getOrCreateUser(from);
-  const logged = await logMessage({ userId: user.id, direction: "in", kind: "inbound", body: /^VIDEO [A-F0-9]{12}$/i.test(body.trim()) ? "Video verification" : /^SCALE [A-F0-9]{12}$/i.test(body.trim()) ? "Scale verification" : body, sid });
+  const logged = await logMessage({ userId: user.id, direction: "in", kind: "inbound", body: user.convo_state === "ob_birth" || user.convo_state === "ob_screen" || /\b\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}\b/.test(body) || /\b\d{4}-\d{2}-\d{2}\b/.test(body) ? "Private signup data redacted" : /^VIDEO [A-F0-9]{12}$/i.test(body.trim()) ? "Video verification" : /^SCALE [A-F0-9]{12}$/i.test(body.trim()) ? "Scale verification" : body, sid });
   if (!logged) return; // Twilio retried a text we already handled
 
   // 1. Carrier keywords. Twilio sends the confirmation; we keep our own record.
@@ -529,13 +445,20 @@ export async function handleInbound(from: string, body: string, sid: string, now
     await db().from("users").update({ sms_opted_out_at: null }).eq("id", user.id);
     return;
   }
-  if (intent === "help") return;
+  if (intent === "help") {
+    if (!carrierHandledHelp) {
+      const reply = texts.help();
+      const outSid = await sendSms(user.phone, reply);
+      await logMessage({ userId: user.id, direction: "out", kind: "system", body: reply, sid: outSid });
+    }
+    return;
+  }
 
   // 2. Opting out in their own words.
   if (detectOptOutIntent(body)) {
+    await optOut(user, now);
     const sidOut = await sendSms(user.phone, texts.optedOut());
     await logMessage({ userId: user.id, direction: "out", kind: "system", body: texts.optedOut(), sid: sidOut });
-    await optOut(user, now);
     return;
   }
   if (user.sms_opted_out_at) return;
@@ -583,14 +506,23 @@ export async function handleInbound(from: string, body: string, sid: string, now
     await begin(user, now);
     return;
   }
-  switch (user.convo_state) {
-    case "web_pending": return begin(user, now);
-    case "ob_habit": return onboardHabit(user, body);
-    case "ob_screen": return onboardScreen(user, body);
-    case "ob_birth":
-    case "ob_now": return onboardBirth(user, body, now);
-    case "ob_times": return onboardTimes(user, body, now);
-    case "ob_consent": return onboardConsent(user, body, now);
+  if (user.convo_state === "web_pending" || user.convo_state?.startsWith("ob_")) {
+    if (!validWebOptIn(user)) {
+      await setConvo(user, null);
+      await textPerson(user, "onboarding", texts.intro());
+      return;
+    }
+    switch (user.convo_state) {
+      case "web_pending": await startFromWeb(user); return;
+      case "ob_web_confirm": return onboardWebConfirm(user, body);
+      case "ob_now": return onboardTimeZone(user, body, now);
+      case "ob_times": return onboardTimes(user, body, now);
+      case "ob_consent": return onboardConsent(user, body, now);
+      default:
+        await setConvo(user, null);
+        await textPerson(user, "onboarding", texts.intro());
+        return;
+    }
   }
 
   const e = await liveEnrollment(user.id);
@@ -602,6 +534,8 @@ export async function handleInbound(from: string, body: string, sid: string, now
     await textPerson(user, "system", (count ?? 0) > 0 ? texts.partnerNote() : texts.explainer());
     return;
   }
+
+  if (!isPilotHabit(e.habit_slug)) { await textPerson(user, "system", texts.habitHeld()); return; }
 
   if (await handleFounderConsent(user, body, now)) return;
 

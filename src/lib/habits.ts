@@ -21,8 +21,13 @@ export const HABITS: Habit[] = [
   { slug: "other", name: "Other", phrase: "this habit" },
 ];
 
-/** Habits not offered yet. Remove a slug here to switch it on. */
-export const HELD_HABITS = new Set(["weed"]);
+/** Initial SMS pilot: explicitly allowlisted, non-sensitive habits only.
+ * Keep all other categories unavailable until separately reviewed. */
+export const SMS_PILOT_HABITS = ["social-media", "shopping", "streaming"] as const;
+export function isPilotHabit(slug: string): boolean {
+  return (SMS_PILOT_HABITS as readonly string[]).includes(slug);
+}
+export const HELD_HABITS = new Set(HABITS.filter((h) => !isPilotHabit(h.slug)).map((h) => h.slug));
 
 export function getHabit(slug: string): Habit | undefined {
   return HABITS.find((h) => h.slug === slug);

@@ -7,7 +7,7 @@ type Result = { data: unknown; error: { code: string; message: string } | null; 
 const DEFAULTS: Record<string, () => Row> = {
   users: () => ({
     first_name: null, timezone: "America/Chicago", morning_time: "07:00", evening_time: "20:00",
-    sms_consent_at: null, sms_opted_out_at: null, convo_state: null, convo_data: {}, age_confirmed_at: null,
+    sms_consent_at: null, sms_web_opt_in_at: null, sms_web_opt_in_version: null, sms_opted_out_at: null, convo_state: null, convo_data: {}, age_confirmed_at: null,
     over_21: null, age_gate_failed_at: null, trial_used_at: null,
   }),
   enrollments: () => ({

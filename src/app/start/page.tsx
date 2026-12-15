@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { PageShell } from "@/components/page-shell";
 import { SignupForm } from "@/components/signup-form";
-import { smsNumber } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: "Start your 30 days | Consumption Diet",
@@ -10,19 +9,17 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 const steps = [
-  { title: "Sign up, then reply to our text", body: "A few quick questions by text set your start date and times. It takes about a minute." },
+  { title: "Sign up, then reply to our text", body: "Confirm your age here, then reply YES to verify your number and set your start date and times. It takes about a minute." },
   { title: "Get one text each morning", body: "One clear thing to do that day. Pick the times that work for you." },
   { title: "Check in each night", body: "Reply Y or N. A slip doesn't reset anything. Hard moment? Text back and your AI coach answers." },
 ];
 
 export default function StartPage() {
-  const number = smsNumber();
-
   return (
     <PageShell>
       <h1 className="text-balance text-4xl font-semibold leading-tight sm:text-5xl">Quit one thing. 30 days.</h1>
       <p className="mt-5 text-lg leading-7 text-white/85">
-        It all happens by text. No app, no account, no card to start.
+        Sign up for the SMS challenge here, then continue by text. No app, no account, no card to start.
       </p>
 
       <p className="mt-3 text-base text-white/80">First 7 days free. Then $31 for the full 30 days, about $1 a day.</p>
@@ -30,13 +27,6 @@ export default function StartPage() {
       <div className="mt-8">
         <SignupForm />
       </div>
-
-      {number ? (
-        <p className="mt-2 text-base text-white/80">
-          Or skip the form: text <span className="font-semibold text-white">BEGIN</span> to{" "}
-          <a className="font-semibold text-white underline" href={`sms:${number.e164}?&body=BEGIN`}>{number.display}</a>.
-        </p>
-      ) : null}
 
       <ol className="mt-12 grid gap-6">
         {steps.map((step, i) => (

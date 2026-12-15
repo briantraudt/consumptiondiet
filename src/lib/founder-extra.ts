@@ -1,3 +1,4 @@
+import { isPilotHabit } from "./habits";
 import { db } from "./db";
 import { type UserRow,type EnrollmentRow,textPerson,logMessage,effectiveDay } from "./core";
 import { founderOutreachEnabled,validFounderNote } from "./founder-message";
@@ -28,7 +29,7 @@ export async function revokeFounderConsent(userId:string){
   }
 }
 export function eligibleFounderExtra(e:EnrollmentRow,now:Date):boolean{
-  if(e.status!=="active"||!e.users.sms_consent_at||e.users.sms_opted_out_at)return false;
+  if(!isPilotHabit(e.habit_slug)||e.status!=="active"||!e.users.sms_consent_at||e.users.sms_opted_out_at)return false;
   const local=localNow(now,e.users.timezone),day=effectiveDay(e,local.date);
   return day>=1&&day<=30&&local.minutes>=9*60&&local.minutes<20*60&&Boolean(e.paid_at||(e.trial_ends_on&&diffDays(local.date,e.trial_ends_on)<=0));
 }

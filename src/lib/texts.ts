@@ -13,10 +13,19 @@ const SUPPORT_LINE = "SAMHSA National Helpline: 1-800-662-4357, free, 24/7.";
 export const texts = {
   // ---- signing up by text
   intro() {
-    return "Consumption Diet: quit one habit in 30 days, by text. About 2 msgs/day. Msg & data rates may apply. Reply STOP to cancel, HELP for help. consumptiondiet.com/terms\n\nWhat's the one habit you want to quit? Say it your way.";
+    return "Consumption Diet: To join the 30-day SMS challenge, opt in at https://www.consumptiondiet.com/start. About 2 msgs/day plus replies. Msg & data rates may apply. Reply STOP to cancel, HELP for help. consumptiondiet.com/terms";
   },
   webIntro(p: { firstName: string }) {
-    return `Consumption Diet: Hi ${p.firstName}, thanks for signing up. About 2 msgs/day. Msg & data rates may apply. Reply STOP to cancel, HELP for help. consumptiondiet.com/terms`;
+    return `Consumption Diet: Hi ${p.firstName}, thanks for signing up. About 2 msgs/day plus replies. Msg & data rates may apply. Reply YES to continue, STOP to cancel, HELP for help. consumptiondiet.com/terms consumptiondiet.com/privacy`;
+  },
+  webConfirmAgain() {
+    return "Consumption Diet: Reply YES to confirm this is your number and continue setup, or STOP to cancel.";
+  },
+  continueSignup() {
+    return "Consumption Diet: Your signup is in progress. Reply to the last setup question, or STOP to cancel.";
+  },
+  help() {
+    return "Consumption Diet help: hello@consumptiondiet.com. About 2 msgs/day plus replies; frequency varies. Msg & data rates may apply. Reply STOP to cancel.";
   },
   askHabitAgain() {
     return "I didn't catch that. In a few words, what's the one habit you want to quit?";
@@ -64,10 +73,10 @@ export const texts = {
     return "Reply YES to start, or STOP to cancel. Nothing more is sent until you say YES.";
   },
   welcome(p: { startLabel: string; morning: number }) {
-    return `You're in. Day 1 comes ${p.startLabel} at ${formatTime(p.morning)}. Your coach is an AI: text it any time. Text URGE in a rough moment, MENU for more. Reply STOP to cancel.`;
+    return `Consumption Diet: You're in. Day 1 comes ${p.startLabel} at ${formatTime(p.morning)}. About 2 msgs/day plus replies from your AI coach. Msg & data rates may apply. Text URGE or MENU. Reply STOP to cancel, HELP for help.`;
   },
   payFirst(p: { payUrl: string }) {
-    return `One step left: $31 for your 30 days. Pay here and you're set: ${p.payUrl}`;
+    return `Consumption Diet: $31 for your 30 days: ${p.payUrl}. About 2 msgs/day plus replies. Msg & data rates may apply. Reply STOP to cancel, HELP for help.`;
   },
 
   // ---- the daily loop
@@ -172,13 +181,13 @@ export const texts = {
     return "Forward my next text to one person you trust. They join by texting the code from their own phone.";
   },
   partnerForward(p: { code: string; number: string }) {
-    return `I'm doing a 30-day challenge to drop a habit and I'd like you in my corner. Text PARTNER ${p.code} to ${p.number} and you'll get a short update if I miss a day.`;
+    return `Join my Consumption Diet partner updates (18+): text PARTNER ${p.code} to ${p.number} to opt in. Up to 1 msg/day plus weekly summary. Msg & data rates may apply. Reply STOP to cancel, HELP for help. consumptiondiet.com/terms consumptiondiet.com/privacy`;
   },
   partnerNoNumber() {
     return "Partner invites aren't switched on yet. Try again soon.";
   },
   partnerWelcome(p: { firstName: string }) {
-    return `Consumption Diet: you're now ${p.firstName}'s accountability partner. You'll get a text if they miss a day, plus a Sunday summary, about 8 msgs/month. Msg & data rates may apply. Reply STOP to cancel, HELP for help.`;
+    return `Consumption Diet: you're now ${p.firstName}'s accountability partner. You'll get a text if they miss a day, plus a Sunday summary, up to 1 msg/day plus the weekly summary. Msg & data rates may apply. Reply STOP to cancel, HELP for help.`;
   },
   partnerJoined() {
     return "Your partner is in. They'll hear from me if you miss a day, and on Sundays.";
@@ -219,7 +228,7 @@ export const texts = {
     return "You're unsubscribed from Consumption Diet and won't get more messages. Reply START to rejoin.";
   },
   explainer() {
-    return "This is Consumption Diet: quit one habit in 30 days, by text. Text BEGIN to start. Reply STOP to opt out.";
+    return "This is Consumption Diet: a 30-day SMS challenge. Join at https://www.consumptiondiet.com/start. Reply STOP to opt out, HELP for help.";
   },
 };
 
