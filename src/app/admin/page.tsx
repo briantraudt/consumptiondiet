@@ -99,7 +99,7 @@ export default async function AdminPage() {
       )) : <p className="mt-8 text-sm text-white/70">Founder outreach is disabled pending configuration.</p>}
       {rosterRows.length === 500 && <p className="text-sm text-white/70">Showing the first 500 eligible participants. Group content applies to every eligible morning send.</p>}
       <section className="mt-12" aria-labelledby="video">
-        <h2 className="text-xl font-semibold" id="video">Daily video</h2>
+        <h2 className="text-xl font-semibold" id="video">{enabled ? "Legacy YouTube videos" : "Daily video"}</h2>
         <p className="mt-2 text-white/75">
           {hasToday ? "Today's video is set." : "No video for today yet. Save one to include it in scheduled morning texts."}
         </p>

@@ -7,6 +7,16 @@ export function founderOutreachEnabled(): boolean {
   return process.env.FOUNDER_OUTREACH_ENABLED === "true";
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** "all" is exclusive. A selected group stores one scheduled row per enrollment. */
+export function founderScopes(scope: unknown, selected: unknown): string[] | null {
+  if (scope === "all") return selected === undefined ? ["all"] : null;
+  if (scope !== "selected") return typeof scope === "string" && UUID.test(scope) && selected === undefined ? [scope.toLowerCase()] : null;
+  if (!Array.isArray(selected) || selected.length < 1 || selected.length > 500 ||
+      !selected.every(id => typeof id === "string" && UUID.test(id))) return null;
+  return [...new Set(selected.map(id => id.toLowerCase()))];
+}
+
 export function validFounderNote(note: string): boolean {
   return note.length <= 100 && !/[\r\n]/.test(note) &&
     toSmsText(note) === note && !namesSensitiveHabit(note) &&

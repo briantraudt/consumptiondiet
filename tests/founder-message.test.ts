@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { founderMorning, selectFounderMessage, validFounderNote } from "@/lib/founder-message";
+import { founderMorning, founderScopes, selectFounderMessage, validFounderNote } from "@/lib/founder-message";
 import { texts } from "@/lib/texts";
 
 const base = { day: 12, prompt: "Keep your reason in mind today.", videoUrl: null, missedYesterday: false };
@@ -30,5 +30,22 @@ describe("founder encouragement", () => {
   it("rejects sensitive notes, URLs and unsupported SMS characters", () => {
     for (const note of ["Avoid alcohol today.","https://example.com","hello\nthere","x".repeat(101),"hello 😀"]) expect(validFounderNote(note)).toBe(false);
     expect(validFounderNote("Keep going.")).toBe(true);
+  });
+});
+
+describe("founder audiences", () => {
+  const a = "10000000-0000-0000-0000-000000000001";
+  const b = "10000000-0000-0000-0000-000000000002";
+  it("accepts exclusive all, a single participant and deduplicated selected participants", () => {
+    expect(founderScopes("all", undefined)).toEqual(["all"]);
+    expect(founderScopes(a, undefined)).toEqual([a]);
+    expect(founderScopes("selected", [a, b, a])).toEqual([a, b]);
+  });
+  it("rejects mixed, empty, oversized and malformed audiences", () => {
+    expect(founderScopes("all", [a])).toBeNull();
+    expect(founderScopes("selected", [])).toBeNull();
+    expect(founderScopes("selected", ["all", a])).toBeNull();
+    expect(founderScopes("selected", Array(501).fill(a))).toBeNull();
+    expect(founderScopes(a, [b])).toBeNull();
   });
 });

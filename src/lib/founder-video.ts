@@ -2,8 +2,9 @@ import { randomBytes, createHash } from "node:crypto";
 import { db } from "./db";
 import { appUrl } from "./config";
 export const VIDEO_BUCKET = "founder-videos";
-export const VIDEO_MAX_BYTES = 50 * 1024 * 1024;
-export const VIDEO_TYPES = ["video/mp4","video/quicktime","video/webm"];
+export { VIDEO_MAX_BYTES } from "./video-format";
+import { VIDEO_TYPES as supportedTypes } from "./video-format";
+export const VIDEO_TYPES: readonly string[] = supportedTypes;
 export const VIDEO_PATH = /^[0-9a-f]{32}\.(mp4|mov|webm)$/;
 export function videoPath(type: string) {
   return randomBytes(16).toString("hex") + "." + (type === "video/quicktime" ? "mov" : type === "video/webm" ? "webm" : "mp4");
