@@ -1,3 +1,6 @@
+import Link from "next/link";
+import { withingsEnabled } from "@/lib/withings-api";
+import { smsNumber, smsReady } from "@/lib/config";
 import type { Metadata } from "next";
 import { FounderOutreach } from "@/components/founder-outreach";
 import { founderOutreachEnabled } from "@/lib/founder-message";
@@ -98,6 +101,11 @@ export default async function AdminPage() {
         <FounderOutreach today={today} tomorrow={addDays(today,1)} participants={rosterRows} planned={planned?.data ?? []} />
       )) : <p className="mt-8 text-sm text-white/70">Founder outreach is disabled pending configuration.</p>}
       {rosterRows.length === 500 && <p className="text-sm text-white/70">Showing the first 500 eligible participants. Group content applies to every eligible morning send.</p>}
+      <section className="mt-12 rounded-sm border border-white/15 bg-white/5 p-5" aria-labelledby="scale">
+        <h2 className="text-xl font-semibold" id="scale">Connected scales</h2>
+        <p className="mt-2 text-sm text-white/75">{withingsEnabled() && smsReady() && smsNumber() ? "Withings account linking is enabled. Participants can connect through the private scale dashboard." : "Withings integration is built. Developer credentials and SMS verification must be configured before connecting a real scale."}</p>
+        <Link href="/scale" className="mt-3 inline-flex min-h-11 items-center underline">Open private scale dashboard</Link>
+      </section>
       <section className="mt-12" aria-labelledby="video">
         <h2 className="text-xl font-semibold" id="video">{enabled ? "Legacy YouTube videos" : "Daily video"}</h2>
         <p className="mt-2 text-white/75">

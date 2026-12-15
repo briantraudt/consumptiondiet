@@ -26,6 +26,8 @@ const DEFAULTS: Record<string, () => Row> = {
   founder_messages: () => ({}),
   founder_video_access: () => ({}),
   founder_video_verifications: () => ({approved_at:null}),
+  withings_sessions: () => ({user_id:null,oauth_state_hash:null,oauth_expires_at:null}),
+  withings_connections: () => ({readings:[],last_sync_at:null,webhook_ready:false,sync_state:"pending",lease_id:null,lease_until:null}),
 };
 
 const UNIQUE: Record<string, string[][]> = {
@@ -39,11 +41,14 @@ const UNIQUE: Record<string, string[][]> = {
   founder_messages: [["send_date","scope_key"]],
   founder_video_access: [["token_hash"]],
   founder_video_verifications: [["nonce_hash"],["code"]],
+  withings_sessions: [["token_hash"],["code_hash"],["oauth_state_hash"]],
+  withings_connections: [["id"],["user_id"],["provider_user"]],
 };
 
 export class FakeDb {
   tables: Record<string, Row[]> = {
     users: [], enrollments: [], partners: [], messages: [], check_ins: [], scheduled_sends: [], videos: [], prompts: [],
+    withings_sessions:[],withings_connections:[],
     founder_extra_consent:[],founder_extra_sends:[],founder_messages:[],founder_video_access:[],founder_video_verifications:[],
   };
   now = new Date("2027-01-01T00:00:00Z");
@@ -88,6 +93,8 @@ export class FakeDb {
       cascade("enrollments", "user_id");
       cascade("messages", "user_id");
       cascade("founder_extra_consent","user_id");
+      cascade("withings_sessions","user_id");
+      cascade("withings_connections","user_id");
     }
     if (table === "enrollments") {
       for (const child of ["partners", "check_ins", "scheduled_sends", "messages","founder_messages","founder_video_access","founder_video_verifications","founder_extra_sends"]) cascade(child, "enrollment_id");
@@ -123,14 +130,18 @@ class Query implements PromiseLike<Result> {
   }
   delete() { this.op = "delete"; return this; }
 
+  private field(r: Row, c:string): unknown {
+    if (this.table === "enrollments" && c.startsWith("users.")) return this.store.tables.users.find(u=>u.id===r.user_id)?.[c.slice(6)];
+    return r[c];
+  }
   eq(c: string, v: unknown) { this.filters.push((r) => r[c] === v); return this; }
   neq(c: string, v: unknown) { this.filters.push((r) => r[c] !== v); return this; }
   in(c: string, vs: unknown[]) { this.filters.push((r) => vs.includes(r[c])); return this; }
-  is(c: string, v: null) { this.filters.push((r) => (r[c] ?? null) === v); return this; }
-  not(c: string, ...rest: unknown[]) { void rest; this.filters.push((r) => r[c] != null); return this; }
+  is(c: string, v: null) { this.filters.push((r) => (this.field(r,c) ?? null) === v); return this; }
+  not(c: string, ...rest: unknown[]) { void rest; this.filters.push((r) => this.field(r,c) != null); return this; }
   lt(c: string, v: string) { this.filters.push((r) => String(r[c]) < v); return this; }
   gt(c:string,v:string) { this.filters.push(r=>String(r[c])>v); return this; }
-  or(filter:string) { const clauses=filter.split(",");this.filters.push(r=>clauses.some(clause=>{const [column,operator,...parts]=clause.split(".");const value=parts.join(".");return operator==="is"&&value==="null" ? r[column]==null : operator==="eq"&&String(r[column])===value;}));return this; }
+  or(filter:string) { const clauses=filter.split(",");this.filters.push(r=>clauses.some(clause=>{const [column,operator,...parts]=clause.split(".");const value=parts.join(".");return operator==="is"&&value==="null" ? r[column]==null : operator==="eq"?String(r[column])===value:operator==="lt"&&r[column]!=null&&String(r[column])<value;}));return this; }
   gte(c: string, v: string) { this.filters.push((r) => String(r[c]) >= v); return this; }
   match(values: Row) { for (const [c, v] of Object.entries(values)) this.eq(c, v); return this; }
   order(column: string, options?: { ascending?: boolean }) {

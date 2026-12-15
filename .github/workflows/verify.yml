@@ -46,3 +46,8 @@ jobs:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           cat tests/founder-schema-setup.sql docs/founder-outreach-schema.sql tests/founder-schema-assert.sql | docker exec -i "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres
+      - name: Verify Withings schema, grants, uniqueness and deletion
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          cat docs/withings-schema.sql tests/withings-schema-assert.sql | docker exec -i "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres

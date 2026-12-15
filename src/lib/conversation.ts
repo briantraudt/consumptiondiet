@@ -1,11 +1,13 @@
 // Everything that happens when a text comes in: signing up, command words,
 // check-ins, the partner code, and the coach.
 
+import { approveScaleSession, clearScaleAccess } from "./withings-store";
+import { withingsEnabled } from "./withings-api";
 import { approveVideoFromPhone } from "./founder-video";
 import { founderOutreachEnabled } from "./founder-message";
 import { handleFounderConsent, revokeFounderConsent } from "./founder-extra";
 import { coachReply } from "./coach";
-import { FREE_DAYS, launchDate, smsNumber } from "./config";
+import { appUrl, FREE_DAYS, launchDate, smsNumber } from "./config";
 import {
   activePartner, claim, countCheckIns, displayName, effectiveDay, ENROLLMENT_SELECT, liveEnrollment,
   logMessage, partnerOf, pauseEnrollment, payUrl, resumeEnrollment, sentSystemTextRecently,
@@ -449,7 +451,7 @@ async function runCommand(e: EnrollmentRow, command: Command, now: Date): Promis
       await sendStatus(e, now);
       return;
     case "menu":
-      await textUser(e, "command", texts.menu(founderOutreachEnabled()));
+      await textUser(e, "command", texts.menu(founderOutreachEnabled()) + (withingsEnabled() ? " SCALE: optional private scale connection." : ""));
       return;
     case "time": {
       const pair = parseTimePair(command.arg);
@@ -514,7 +516,7 @@ export async function handleInbound(from: string, body: string, sid: string, now
   if (!/^\+1\d{10}$/.test(from)) return; // US numbers only
 
   const user = await getOrCreateUser(from);
-  const logged = await logMessage({ userId: user.id, direction: "in", kind: "inbound", body: /^VIDEO [A-F0-9]{12}$/i.test(body.trim()) ? "Video verification" : body, sid });
+  const logged = await logMessage({ userId: user.id, direction: "in", kind: "inbound", body: /^VIDEO [A-F0-9]{12}$/i.test(body.trim()) ? "Video verification" : /^SCALE [A-F0-9]{12}$/i.test(body.trim()) ? "Scale verification" : body, sid });
   if (!logged) return; // Twilio retried a text we already handled
 
   // 1. Carrier keywords. Twilio sends the confirmation; we keep our own record.
@@ -547,6 +549,12 @@ export async function handleInbound(from: string, body: string, sid: string, now
 
   if (founderOutreachEnabled() && user.sms_consent_at && await approveVideoFromPhone(user.id, body, now)) return;
 
+  if (await approveScaleSession(user.id, body, now.getTime())) return;
+  if (withingsEnabled() && user.sms_consent_at && /^scale$/i.test(body.trim())) {
+    await textPerson(user, "command", "Optional private scale connection: " + appUrl() + "/scale");
+    return;
+  }
+
   const command = parseCommand(body);
 
   // 4. A partner joining with their code.
@@ -560,6 +568,7 @@ export async function handleInbound(from: string, body: string, sid: string, now
     if (user.convo_state === "confirm_delete") {
       await sendSms(user.phone, texts.deleted());
       await db().from("partners").delete().eq("phone", user.phone);
+      if (withingsEnabled()) { try { await clearScaleAccess(user.id); } catch { /* account deletion still cascades locally */ } }
       await db().from("users").delete().eq("id", user.id);
     } else {
       await setConvo(user, "confirm_delete", user.convo_data as Onboarding);
@@ -643,4 +652,5 @@ async function optOut(user: UserRow, now: Date): Promise<void> {
   await db().from("users").update({ sms_opted_out_at: at, convo_state: null, convo_data: {} }).eq("id", user.id);
   await db().from("partners").update({ opted_out_at: at }).eq("phone", user.phone);
   await revokeFounderConsent(user.id);
+  if (withingsEnabled()) { try { await clearScaleAccess(user.id); } catch { console.error("Scale cleanup needs attention."); } }
 }

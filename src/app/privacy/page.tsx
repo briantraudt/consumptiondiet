@@ -10,7 +10,7 @@ export default function PrivacyPage() {
   return (
     <PageShell>
       <h1 className="text-4xl font-semibold">Privacy</h1>
-      <p className={p}>Last updated November 17, 2026.</p>
+      <p className={p}>Last updated December 15, 2026.</p>
 
       <h2 className={h2}>What we collect</h2>
       <p className={p}>
@@ -39,6 +39,9 @@ export default function PrivacyPage() {
       <p className={p}>
         Our texts never name your habit, so nothing sensitive shows on your lock screen.
       </p>
+
+      <h2 className={h2}>Optional connected scale</h2>
+      <p className={p}>If you choose to connect a Withings account, we obtain your permission through Withings and keep encrypted access credentials and recent weight readings for your private dashboard. We retrieve only weight readings from the time you connect; the dashboard shows up to 30 days. These readings are not used to determine rewards, payments, challenge success, or AI coaching, and are not shown to your accountability partner or on public result pages. Withings has its own privacy terms. Disconnect the scale from your private dashboard to remove the connection and stored readings. You can also revoke access through Withings. Texting STOP disconnects the scale when the integration is enabled; deleting your account erases the stored data.</p>
 
       <h2 className={h2}>Your partner</h2>
       <p className={p}>
