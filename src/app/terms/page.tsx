@@ -10,7 +10,8 @@ export default function TermsPage() {
   return (
     <PageShell>
       <h1 className="text-4xl font-semibold">Terms</h1>
-      <p className={p}>Last updated December 15, 2026.</p>
+      <p className={p}>Last updated December 22, 2026.</p>
+      <p className={p}>Consumption Diet is a service operated by Good Business HQ LLC. Contact us at <a className="underline" href="mailto:hello@consumptiondiet.com">hello@consumptiondiet.com</a>.</p>
 
       <h2 className={h2}>What this is</h2>
       <p className={p}>
