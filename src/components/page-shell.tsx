@@ -23,7 +23,7 @@ export function PageShell({
           />
         </Link>
         <div className="mt-10">{children}</div>
-        <footer className="mt-16 border-t border-white/15 pt-5 text-sm leading-6 text-white/75">
+        <footer className="mt-16 border-t border-white/15 pt-5 text-xs leading-5 text-white/65">
           <p>Consumption Diet is a service of Good Business HQ LLC.</p>
           <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
             <Link className="underline-offset-4 hover:underline" href="/terms">Terms of Service</Link>

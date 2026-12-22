@@ -96,33 +96,16 @@ export default function Home() {
         </div>
       </section>
 
-      <section aria-labelledby="about-consumption-diet" className="border-t border-white/10 bg-[#061f34] text-white">
-        <div className="mx-auto grid max-w-6xl gap-8 px-6 py-12 sm:px-8 lg:grid-cols-[2fr_1fr] lg:px-10">
-          <div>
-            <h2 className="text-2xl font-semibold" id="about-consumption-diet">About Consumption Diet</h2>
-            <p className="mt-3 max-w-2xl leading-7 text-white/85">
-              Consumption Diet is a service of Good Business HQ LLC. Our 30-day habit-accountability program combines morning prompts, evening check-ins and AI coaching by text for adults in the United States.
-            </p>
-            <p className="mt-3 max-w-2xl leading-7 text-white/75">
-              Our initial SMS challenges focus on social media, impulse shopping and streaming. The first 7 days are free, with no card required. Continuing the full 30 days costs $31 as a one-time payment.
-            </p>
-            <Link className="mt-5 inline-block font-semibold text-[#8bce7c] underline underline-offset-4" href="/start">
-              View the program and SMS signup
-            </Link>
-          </div>
-          <div>
-            <h3 className="text-lg font-semibold">Contact &amp; support</h3>
-            <p className="mt-3 leading-7 text-white/85">Good Business HQ LLC</p>
-            <a className="mt-1 inline-block break-all text-[#8bce7c] underline underline-offset-4" href="mailto:hello@consumptiondiet.com">hello@consumptiondiet.com</a>
-            <p className="mt-3 text-sm leading-6 text-white/75">For SMS help, reply HELP. Reply STOP at any time to opt out. Message and data rates may apply.</p>
-          </div>
+      <footer className="border-t border-white/10 bg-[#061f34] px-6 py-4 text-xs leading-5 text-white/65 sm:px-8 lg:px-10">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-5 gap-y-2">
+          <span>Consumption Diet is operated by Good Business HQ LLC.</span>
+          <nav aria-label="Footer" className="flex flex-wrap gap-x-4 gap-y-2">
+            <Link className="underline-offset-4 hover:underline" href="/privacy">Privacy</Link>
+            <Link className="underline-offset-4 hover:underline" href="/terms">Terms</Link>
+            <a className="underline-offset-4 hover:underline" href="mailto:hello@consumptiondiet.com">hello@consumptiondiet.com</a>
+          </nav>
         </div>
-        <footer className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 border-t border-white/15 px-6 py-6 text-sm text-white/75 sm:px-8 lg:px-10">
-          <span>Consumption Diet · Good Business HQ LLC</span>
-          <Link className="underline-offset-4 hover:underline" href="/privacy">Privacy Policy</Link>
-          <Link className="underline-offset-4 hover:underline" href="/terms">Terms of Service</Link>
-        </footer>
-      </section>
+      </footer>
     </main>
   );
 }
