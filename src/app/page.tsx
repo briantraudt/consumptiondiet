@@ -53,18 +53,17 @@ export default function Home() {
                 Live More.
               </h1>
               <p className="mt-8 max-w-2xl text-pretty text-xl leading-8 text-white/90 sm:text-2xl sm:leading-9">
-                Quit one habit in 30 days. A text each morning, a check-in
-                each night, and a coach by text when it gets hard.
+                Build a better habit over 365 days. One daily text, one check-in, and a coach when it gets hard.
               </p>
               <div className="mt-10">
                 <Link
                   className="inline-flex min-h-14 items-center justify-center rounded-sm bg-[#2f7d24] px-8 text-lg font-semibold text-white shadow-sm transition hover:bg-[#25651c] focus:outline-none focus:ring-2 focus:ring-[#4aa23a] focus:ring-offset-2 focus:ring-offset-[#061f34]"
                   href="/start"
                 >
-                  Start your 30 days
+                  Start your year
                 </Link>
                 <p className="mt-4 text-base font-medium text-white/85">
-                  First 7 days free. No app. No card to start.
+                  First 7 days free. Then $12 for the year. No app. No card to start.
                 </p>
               </div>
             </div>

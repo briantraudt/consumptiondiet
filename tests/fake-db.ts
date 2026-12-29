@@ -52,6 +52,8 @@ export class FakeDb {
     founder_extra_consent:[],founder_extra_sends:[],founder_messages:[],founder_video_access:[],founder_video_verifications:[],
   };
   now = new Date("2027-01-01T00:00:00Z");
+  failNextReadOf: string | null = null;
+  failNextUpdateOf: string | null = null;
   private nextId = 1;
 
   constructor() {
@@ -188,6 +190,14 @@ class Query implements PromiseLike<Result> {
   }
 
   private run(): Result {
+    if (this.op === "select" && this.store.failNextReadOf === this.table) {
+      this.store.failNextReadOf = null;
+      return { data: null, error: { code: "503", message: "temporary read failure" } };
+    }
+    if (this.op === "update" && this.store.failNextUpdateOf === this.table) {
+      this.store.failNextUpdateOf = null;
+      return { data: null, error: { code: "503", message: "temporary write failure" } };
+    }
     const rows = this.store.tables[this.table];
     const duplicate: Result = { data: null, error: { code: "23505", message: "duplicate key" } };
 

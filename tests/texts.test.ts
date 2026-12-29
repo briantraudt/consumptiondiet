@@ -104,7 +104,7 @@ describe("every text we send", () => {
 describe("required wording", () => {
   it("puts the program name, frequency, rates and opt-out in the first text", () => {
     const intro = texts.intro();
-    for (const part of ["Consumption Diet", "msgs/day", "Msg & data rates may apply", "Reply STOP", "HELP", "/terms"]) {
+    for (const part of ["Consumption Diet", "msg/day", "Msg & data rates may apply", "Reply STOP", "HELP", "/terms"]) {
       expect(intro).toContain(part);
     }
   });
@@ -113,7 +113,7 @@ describe("required wording", () => {
     const consent = texts.consent({ morning: 420, evening: 1200, startLabel: "tomorrow", free: true });
     expect(consent).toContain("Reply YES");
     expect(consent).toContain("recurring texts");
-    expect(consent).toContain("$31");
+    expect(consent).toContain("$12");
     expect(consent).toContain("7 days free");
   });
 
@@ -124,7 +124,7 @@ describe("required wording", () => {
 
   it("gives a partner the same disclosures", () => {
     const welcome = texts.partnerWelcome({ firstName: "Sam" });
-    for (const part of ["Consumption Diet", "msg/day", "Msg & data rates may apply", "Reply STOP", "HELP"]) {
+    for (const part of ["Consumption Diet", "msg/week", "Msg & data rates may apply", "Reply STOP", "HELP"]) {
       expect(welcome).toContain(part);
     }
   });

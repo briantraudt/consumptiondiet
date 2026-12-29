@@ -1,3 +1,4 @@
+import { annualPrompt } from "./annual-curriculum";
 // Curated, deterministic SMS curriculum. Never include the habit name or personal details.
 // Each track has ten tailored milestones and shares the other twenty days.
 import { namesSensitiveHabit } from "./parse";
@@ -15,7 +16,7 @@ const tracks: Record<string, readonly string[]> = {
     "Notice what you had more time for this week. Put one of those things on next week's calendar.",
     "Plan one uninterrupted hour today for something you genuinely enjoy.",
     "Choose a boundary for your next unstructured evening. Make the alternative easy to start.",
-    "Decide which digital boundaries you want to keep after day 30. Write them down."
+    "Decide which digital boundaries you want to keep over the coming months. Write them down."
   ],
   "shopping": [
     "Write down what you would rather use your discretionary money for. Keep that goal visible.",
@@ -39,7 +40,7 @@ const tracks: Record<string, readonly string[]> = {
     "Look back at the hours you made available this week. What was the best use of them?",
     "Plan an alternative for the next evening when you're tired and want an easy distraction.",
     "Choose a regular time for rest, connection, or a hobby. Protect it on your calendar.",
-    "Write down what a deliberate evening looks like for you after this challenge ends."
+    "Write down what a deliberate evening looks like for you over the coming months."
   ],
   "alcohol": [
     "Write down your reason for starting. Keep it private or share it with someone you trust.",
@@ -141,10 +142,10 @@ const shared: readonly string[] = [
   "Use a few minutes today for something you've been putting off and genuinely value.",
   "Plan how to get back on track after an off-plan day. One next step is enough.",
   "Ask yourself what kind of support would help next week. Make a plan to get it.",
-  "Choose one routine you want to preserve when the challenge is over.",
+  "Choose one routine you want to preserve throughout the year.",
   "Think about your next month. Write down a practical boundary and a source of support.",
   "Review your original reason for starting. Decide what still matters to you.",
-  "Look at what you've learned over 30 days. Pick one next step that you can actually sustain."
+  "Look at what you've learned in your first month. Pick one next step that you can actually sustain."
 ];
 
 /** Reject unsafe or oversized overrides before they reach a lock screen. */
@@ -157,7 +158,8 @@ export function safeDailyPrompt(body: string | null | undefined): string | undef
 }
 
 export function dailyPrompt(slug: string, day: number): string | undefined {
-  if (!Number.isInteger(day) || day < 1 || day > shared.length) return undefined;
+  if (!Number.isInteger(day) || day < 1 || day > 365) return undefined;
+  if (day > shared.length) return safeDailyPrompt(annualPrompt(day));
   const index = (tailoredDays as readonly number[]).indexOf(day);
   const track = Object.prototype.hasOwnProperty.call(tracks, slug) ? tracks[slug] : undefined;
   return safeDailyPrompt(index >= 0 ? track?.[index] : undefined) ?? safeDailyPrompt(shared[day - 1]);

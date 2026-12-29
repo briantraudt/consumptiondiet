@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
+import { challengePriceCents } from "@/lib/config";
 import { recordPayment } from "@/lib/engine";
 
 export const maxDuration = 30;
@@ -28,7 +29,8 @@ export async function POST(request: Request) {
   ) {
     const session = event.data.object;
     const enrollmentId = session.client_reference_id ?? session.metadata?.enrollment_id;
-    if (enrollmentId && session.payment_status === "paid") {
+    if (enrollmentId && session.payment_status === "paid" && session.mode === "payment" &&
+      session.metadata?.program === "consumption-diet-annual-v1" && session.amount_total === challengePriceCents() && session.currency === "usd") {
       const customerId = typeof session.customer === "string" ? session.customer : null;
       try {
         await recordPayment(enrollmentId, customerId);

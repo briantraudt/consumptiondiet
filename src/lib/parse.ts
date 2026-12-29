@@ -1,6 +1,7 @@
 // Reading what people type: commands, times, dates, and requests to stop.
 
 import { addDays, diffDays, isValidDate, localNow } from "./time";
+import { LATEST_DAILY_MINUTES } from "./schedule";
 
 export type CommandName =
   | "begin" | "urge" | "slip" | "stats" | "time" | "pause" | "resume"
@@ -78,6 +79,18 @@ export function parseTimePair(text: string): { morning: number; evening: number 
   const evening = toMinutes(tokens[1], "pm");
   if (evening - morning < 120) return null;
   return { morning, evening };
+}
+
+/** One scheduled message time. Accept an old two-time reply by retaining its first time. */
+export function parseDailyTime(text: string): { morning: number; evening: number } | null {
+  const tokens = timeTokens(text);
+  if (tokens.length === 2) {
+    const old = parseTimePair(text);
+    return old && old.morning <= LATEST_DAILY_MINUTES ? { morning: old.morning, evening: old.morning } : null;
+  }
+  if (tokens.length !== 1) return null;
+  const time = toMinutes(tokens[0], "am");
+  return time <= LATEST_DAILY_MINUTES ? { morning: time, evening: time } : null;
 }
 
 const US_ZONES = [

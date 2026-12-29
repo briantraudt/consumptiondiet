@@ -1,7 +1,7 @@
 // The website form: first name, mobile number, and what they want to quit.
 // It saves the person, then sends one text. Nothing more is sent unless they reply.
 
-import { smsReady } from "./config";
+import { enrollmentReady } from "./config";
 import { liveEnrollment, type UserRow } from "./core";
 import { db } from "./db";
 import { isPilotHabit } from "./habits";
@@ -11,7 +11,7 @@ import { normalizeUsPhone } from "./inbound";
 
 /** A ceiling on first texts triggered by the form, so it can't be used to flood numbers. */
 export const WEB_TEXTS_PER_HOUR = 60;
-export const WEB_CONSENT_VERSION = "2026-12-15-v1";
+export const WEB_CONSENT_VERSION = "2026-12-29-annual-v1";
 
 export function validWebOptIn(user: UserRow): boolean {
   return Boolean(user.age_confirmed_at && !user.age_gate_failed_at && !user.sms_opted_out_at &&
@@ -89,7 +89,7 @@ export async function webSignup(input: WebSignupInput, now: Date = new Date()): 
   const midSignup = Boolean(user?.convo_state?.startsWith("ob_") && validWebOptIn(user));
   if (midSignup) return { status: "already_texted" };
   if (user?.convo_state === "web_pending" && validWebOptIn(user)) {
-    if (!smsReady() || (await webTextsLastHour(now)) >= WEB_TEXTS_PER_HOUR) return { status: "waitlist" };
+    if (!enrollmentReady() || (await webTextsLastHour(now)) >= WEB_TEXTS_PER_HOUR) return { status: "waitlist" };
     const { startFromWeb } = await import("./conversation");
     return { status: (await startFromWeb(user)) ? "texted" : "already_texted" };
   }
@@ -115,7 +115,7 @@ export async function webSignup(input: WebSignupInput, now: Date = new Date()): 
     user = created as UserRow;
   }
 
-  if (!smsReady() || (await webTextsLastHour(now)) >= WEB_TEXTS_PER_HOUR) return { status: "waitlist" };
+  if (!enrollmentReady() || (await webTextsLastHour(now)) >= WEB_TEXTS_PER_HOUR) return { status: "waitlist" };
 
   const { startFromWeb } = await import("./conversation");
   return { status: (await startFromWeb(user)) ? "texted" : "already_texted" };

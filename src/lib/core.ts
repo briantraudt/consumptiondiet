@@ -150,7 +150,8 @@ export async function claim(enrollmentId: string, kind: string, sendDate: string
 }
 
 export async function unclaim(enrollmentId: string, kind: string, sendDate: string): Promise<void> {
-  await db().from("scheduled_sends").delete().match({ enrollment_id: enrollmentId, kind, send_date: sendDate });
+  const { error } = await db().from("scheduled_sends").delete().match({ enrollment_id: enrollmentId, kind, send_date: sendDate });
+  if (error) throw new Error(`Could not release a send before provider contact: ${error.message}`);
 }
 
 export async function countCheckIns(enrollmentId: string): Promise<{ won: number; slipped: number }> {
@@ -177,19 +178,21 @@ export async function pauseEnrollment(
   reason: "user" | "silence" | "unpaid",
   today: string,
   nextDay: number,
-): Promise<void> {
-  const { error } = await db()
-    .from("enrollments")
+): Promise<boolean> {
+  const query = db().from("enrollments")
     .update({ status: "paused", pause_reason: reason, paused_on: today, paused_day: nextDay })
-    .eq("id", e.id);
+    .eq("id", e.id).in("status", ["scheduled", "active"]);
+  // A concurrent Stripe webhook must not be overwritten by a stale scheduler row.
+  const { data, error } = await (reason === "unpaid" ? query.is("paid_at", null) : query).select("id");
   if (error) throw new Error(`Could not pause: ${error.message}`);
+  return Boolean(data?.length);
 }
 
 /**
  * Start the daily texts again so that tomorrow is the saved day. Returns that day number.
  * The days spent paused are added to the offset so they never count as misses.
  */
-export async function resumeEnrollment(e: EnrollmentRow, today: string): Promise<number> {
+export function resumeEnrollmentPlan(e: EnrollmentRow, today: string): { nextDay: number; update: Record<string, unknown> } {
   const nextDay = e.paused_day ?? Math.max(effectiveDay(e, today) + 1, 1);
   const offset = diffDays(addDays(today, 1), e.start_date) + 1 - nextDay;
   const shift = offset - e.offset_days;
@@ -205,6 +208,11 @@ export async function resumeEnrollment(e: EnrollmentRow, today: string): Promise
   if (e.pause_reason === "user" && !e.paid_at && e.trial_ends_on && shift > 0) {
     update.trial_ends_on = addDays(e.trial_ends_on, shift);
   }
+  return { nextDay, update };
+}
+
+export async function resumeEnrollment(e: EnrollmentRow, today: string): Promise<number> {
+  const { nextDay, update } = resumeEnrollmentPlan(e, today);
   const { error } = await db().from("enrollments").update(update).eq("id", e.id);
   if (error) throw new Error(`Could not resume: ${error.message}`);
   return nextDay;

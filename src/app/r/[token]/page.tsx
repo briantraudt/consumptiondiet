@@ -6,8 +6,8 @@ import { db } from "@/lib/db";
 import { CHALLENGE_DAYS } from "@/lib/schedule";
 
 export const metadata: Metadata = {
-  title: "30 days | Consumption Diet",
-  description: "30 days. One habit. One day at a time.",
+  title: "Your year | Consumption Diet",
+  description: "365 days. One habit. One day at a time.",
   robots: { index: false },
 };
 export const dynamic = "force-dynamic";
@@ -39,7 +39,7 @@ export default async function ResultPage({ params }: { params: Promise<{ token: 
   return (
     <PageShell>
       <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[#4aa23a]">
-        {finished ? "30-day challenge complete" : "30-day challenge in progress"}
+        {finished ? "365-day program complete" : "365-day program in progress"}
       </p>
       <h1 className="mt-3 text-balance text-4xl font-semibold leading-tight sm:text-5xl">
         {name} won {won} of {CHALLENGE_DAYS} days.
@@ -65,12 +65,12 @@ export default async function ResultPage({ params }: { params: Promise<{ token: 
       <p className="mt-4 text-sm text-white/65">Green is a day won. A slip doesn&apos;t reset the count.</p>
 
       <div className="mt-10 border-l-2 border-[#4aa23a] pl-5">
-        <p className="text-xl font-semibold">Quit one thing. 30 days.</p>
+        <p className="text-xl font-semibold">One habit. One year.</p>
         <Link
           className="mt-4 inline-flex min-h-12 items-center rounded-sm bg-[#2f7d24] px-6 text-base font-semibold text-white hover:bg-[#25651c] focus:outline-none focus:ring-2 focus:ring-[#4aa23a]"
           href="/start"
         >
-          Start your 30 days
+          Start your year
         </Link>
       </div>
     </PageShell>

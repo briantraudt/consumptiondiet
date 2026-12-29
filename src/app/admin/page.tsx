@@ -43,7 +43,7 @@ export default async function AdminPage() {
     supabase.from("enrollments").select("status, habit_slug, paid_at, pause_reason").neq("status", "pending_payment"),
     supabase.from("videos").select("video_date, youtube_id, title").order("video_date", { ascending: false }).limit(10),
     supabase.from("custom_habit_counts").select("habit, signups").limit(15),
-    supabase.from("scheduled_sends").select("id", { count: "exact", head: true }).eq("kind", "evening").eq("send_date", yesterday),
+    supabase.from("scheduled_sends").select("id", { count: "exact", head: true }).eq("kind", "morning").eq("send_date", yesterday),
     supabase.from("check_ins").select("id", { count: "exact", head: true }).eq("day", yesterday),
     supabase.from("users").select("id", { count: "exact", head: true }).eq("convo_state", "web_pending"),
   ]);
@@ -58,7 +58,7 @@ export default async function AdminPage() {
   ]) : [null,null];
   const rosterRows = (roster?.data ?? []).map(r => {
     const user = (Array.isArray(r.users) ? r.users[0] : r.users) as { first_name: string | null; phone: string; timezone: string } | undefined;
-    const day = Math.max(0, Math.min(30,effectiveDay({ start_date: r.start_date, offset_days: r.offset_days },localNow(new Date(),user?.timezone ?? "America/Chicago").date)));
+    const day = Math.max(0, Math.min(365,effectiveDay({ start_date: r.start_date, offset_days: r.offset_days },localNow(new Date(),user?.timezone ?? "America/Chicago").date)));
     return {
       flag: encouragementFlag(day, r.check_ins ?? []),
       id: r.id as string, name: user?.first_name || "Participant", phoneEnd: user?.phone.slice(-4) ?? "",
@@ -80,12 +80,22 @@ export default async function AdminPage() {
     <PageShell wide>
       <h1 className="text-3xl font-semibold">Admin</h1>
 
+      <section className="mt-6 rounded-sm border border-white/15 p-4" aria-labelledby="launch-readiness">
+        <h2 id="launch-readiness" className="text-lg font-semibold">Launch configuration</h2>
+        <ul className="mt-2 grid gap-1 text-sm text-white/80">
+          <li>SMS: {smsReady() ? "Enabled (verify actual carrier delivery)" : "Disabled — no live enrollment texts"}</li>
+          <li>Stripe: {process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET ? "Configured (verify checkout)" : "Missing payment credentials"}</li>
+          <li>Scheduler: {process.env.CRON_SECRET ? "Authenticated cron configured" : "Missing CRON_SECRET"}</li>
+          <li>Coach: {process.env.ANTHROPIC_API_KEY ? "Direct provider configured" : process.env.AI_GATEWAY_API_KEY || process.env.VERCEL === "1" ? "Gateway available (live test required)" : "Missing provider credentials"}</li>
+        </ul>
+      </section>
       <section className="mt-8" aria-labelledby="numbers">
         <h2 className="text-xl font-semibold" id="numbers">Numbers</h2>
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Stat label="On the list, not texted yet" value={waiting.count ?? 0} />
           <Stat label="Signups" value={signups.length} />
-          <Stat label="Paid" value={paid.length} />
+          <Stat label="Paid annual plans" value={paid.length} />
+          <Stat label="Gross annual payments" value={`$${paid.length * 12}`} />
           <Stat label="Active now" value={byStatus("active")} />
           <Stat label="Starting soon" value={byStatus("scheduled")} />
           <Stat label="Free week ended, not paid" value={unpaidAfterTrial} />

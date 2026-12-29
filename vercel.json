@@ -3,6 +3,10 @@
     {
       "path": "/api/cron/send-project-plan",
       "schedule": "0 12 * * *"
+    },
+    {
+      "path": "/api/cron/tick",
+      "schedule": "*/15 * * * *"
     }
   ]
 }
