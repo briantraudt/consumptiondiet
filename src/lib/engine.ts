@@ -4,7 +4,7 @@
 import { appUrl, FREE_DAYS, smsReady, enrollmentReady } from "./config";
 import {
   activePartner, claim, unclaim, countCheckIns, displayName, effectiveDay, ENROLLMENT_SELECT, LIVE_STATUSES,
-  pauseEnrollment, payUrl, resumeEnrollment, textPartner, textUser, type EnrollmentRow,
+  pauseEnrollment, payUrl, resumeEnrollment, resumeEnrollmentPlan, textPartner, textUser, type EnrollmentRow,
 } from "./core";
 import { db } from "./db";
 import { founderMorning } from "./founder-message";
@@ -138,8 +138,9 @@ export async function runTick(now: Date = new Date()): Promise<TickSummary> {
 
       // The free week is over and nothing has been paid: stop the texts, keep their place.
       if (!e.paid_at && e.trial_ends_on && diffDays(local.date, e.trial_ends_on) > 0) {
-        await pauseEnrollment(e, "unpaid", local.date, day);
-        await handlePaused({ ...e, status: "paused", pause_reason: "unpaid", paused_on: local.date, paused_day: day }, local);
+        if (await pauseEnrollment(e, "unpaid", local.date, day)) {
+          await handlePaused({ ...e, status: "paused", pause_reason: "unpaid", paused_on: local.date, paused_day: day }, local);
+        }
         continue;
       }
 
@@ -187,33 +188,47 @@ export async function recordPayment(
   stripeCustomerId: string | null,
   now: Date = new Date(),
 ): Promise<boolean> {
-  const { data, error } = await db()
-    .from("enrollments")
-    .update({ paid_at: now.toISOString(), stripe_customer_id: stripeCustomerId })
-    .eq("id", enrollmentId)
-    .in("status", ["pending_payment", "scheduled", "active", "paused"])
-    .is("paid_at", null)
-    .select(ENROLLMENT_SELECT);
-  if (error) throw new Error(`Could not record payment: ${error.message}`);
+  const dbClient = db();
+  const payableStatuses = ["pending_payment", "scheduled", "active", "paused"];
+  const { data, error } = await dbClient.from("enrollments").select(ENROLLMENT_SELECT)
+    .eq("id", enrollmentId).in("status", payableStatuses).limit(1);
+  if (error) throw new Error(`Could not load payment enrollment: ${error.message}`);
   const e = data?.[0] as EnrollmentRow | undefined;
-  if (!e) return false; // already recorded, or not found
+  if (!e || e.paid_at) return false;
 
   const local = localNow(now, e.users.timezone);
   const morning = timeToMinutes(e.users.morning_time);
   const tomorrow = addDays(local.date, 1);
+  const update: Record<string, unknown> = { paid_at: now.toISOString(), stripe_customer_id: stripeCustomerId };
+  let message = texts.paid();
 
+  if (e.status === "pending_payment") {
+    const start = diffDays(e.start_date, tomorrow) >= 0 ? e.start_date : tomorrow;
+    Object.assign(update, { status: "scheduled", start_date: start });
+    message = texts.paidStart({ startLabel: startLabel(start, tomorrow), morning });
+  } else if (e.status === "paused" && e.pause_reason === "unpaid") {
+    const plan = resumeEnrollmentPlan(e, local.date);
+    Object.assign(update, plan.update);
+    message = texts.paidResumed({ day: plan.nextDay, morning });
+  }
+
+  // Payment and the associated program transition are one atomic database update.
+  // Compare the previously read state so a simultaneous pause/resume cannot be lost.
+  let query = dbClient.from("enrollments").update(update).eq("id", e.id)
+    .is("paid_at", null).eq("status", e.status).eq("offset_days", e.offset_days).eq("start_date", e.start_date);
+  query = e.pause_reason ? query.eq("pause_reason", e.pause_reason) : query.is("pause_reason", null);
+  query = e.paused_on ? query.eq("paused_on", e.paused_on) : query.is("paused_on", null);
+  const result = await query.select("id");
+  if (result.error) throw new Error(`Could not record payment: ${result.error.message}`);
+  if (!result.data?.length) {
+    // A duplicate webhook is harmless; otherwise return a retryable error to Stripe.
+    const current = await dbClient.from("enrollments").select("paid_at,status").eq("id", e.id).maybeSingle();
+    if (current.error) throw new Error(`Could not recheck payment: ${current.error.message}`);
+    if (current.data?.paid_at) return false;
+    throw new Error("Enrollment changed during payment; retry payment confirmation.");
+  }
   try {
-    if (e.status === "pending_payment") {
-      // A returning person who pays before starting. Day 1 is never in the past.
-      const start = diffDays(e.start_date, tomorrow) >= 0 ? e.start_date : tomorrow;
-      await db().from("enrollments").update({ status: "scheduled", start_date: start }).eq("id", e.id);
-      await textUser(e, "pay", texts.paidStart({ startLabel: startLabel(start, tomorrow), morning }));
-    } else if (e.status === "paused" && e.pause_reason === "unpaid") {
-      const day = await resumeEnrollment(e, local.date);
-      await textUser(e, "pay", texts.paidResumed({ day, morning }));
-    } else {
-      await textUser(e, "pay", texts.paid());
-    }
+    await textUser(e, "pay", message);
   } catch (err) {
     console.error("payment text failed", { enrollmentId: e.id, message: err instanceof Error ? err.message : err });
   }

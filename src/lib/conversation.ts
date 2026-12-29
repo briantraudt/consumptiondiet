@@ -389,8 +389,9 @@ async function runCommand(e: EnrollmentRow, command: Command, now: Date): Promis
         return;
       }
       // Today counts as done, so they come back on the next day.
-      await pauseEnrollment(e, "user", local.date, Math.min(day + 1, CHALLENGE_DAYS));
-      await textUser(e, "command", texts.paused({ day: Math.min(day + 1, CHALLENGE_DAYS) }));
+      if (await pauseEnrollment(e, "user", local.date, Math.min(day + 1, CHALLENGE_DAYS))) {
+        await textUser(e, "command", texts.paused({ day: Math.min(day + 1, CHALLENGE_DAYS) }));
+      }
       return;
     }
     case "slip":

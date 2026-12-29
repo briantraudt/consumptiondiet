@@ -30,7 +30,7 @@ vi.mock("@/lib/custom-habit", async () => {
 });
 
 import { handleInbound } from "@/lib/conversation";
-import { liveEnrollment } from "@/lib/core";
+import { liveEnrollment, pauseEnrollment, type EnrollmentRow } from "@/lib/core";
 import { sendFounderExtra } from "@/lib/founder-extra";
 import { recordPayment, runTick } from "@/lib/engine";
 import { namesSensitiveHabit } from "@/lib/parse";
@@ -350,6 +350,25 @@ describe("the free week and payment", () => {
     expect(state.sent.at(-1)?.body).toBe("Payment received. Thank you. You're set through day 365.");
     await text(ME, "checking in", at("2027-01-07", "12:00"));
     expect(await tick(at("2027-01-07", "07:00"))).toHaveLength(1);
+    expect((await tick(at("2027-01-08", "07:00")))[0]).toContain("Day 8/365");
+  });
+
+  it("retries a failed payment update without marking a paused participant paid permanently", async () => {
+    await tick(at("2027-01-07", "07:00"));
+    await tick(at("2027-01-08", "07:00"));
+    state.db.failNextUpdateOf = "enrollments";
+    await expect(recordPayment(enrollment().id as string, "cus_retry", at("2027-01-08", "10:00"))).rejects.toThrow("Could not record payment");
+    expect(enrollment()).toMatchObject({ paid_at: null, status: "paused", pause_reason: "unpaid" });
+    expect(await recordPayment(enrollment().id as string, "cus_retry", at("2027-01-08", "10:01"))).toBe(true);
+    expect(enrollment()).toMatchObject({ status: "active", pause_reason: null });
+    expect((await tick(at("2027-01-09", "07:00")))[0]).toContain("Day 8/365");
+  });
+
+  it("does not let a stale unpaid scheduler pause a newly paid enrollment", async () => {
+    const before = await liveEnrollment(state.db.tables.users[0].id as string) as EnrollmentRow;
+    await recordPayment(enrollment().id as string, "cus_race", at("2027-01-07", "23:55"));
+    expect(await pauseEnrollment(before, "unpaid", "2027-01-08", 8)).toBe(false);
+    expect(enrollment().status).toBe("scheduled");
     expect((await tick(at("2027-01-08", "07:00")))[0]).toContain("Day 8/365");
   });
 
