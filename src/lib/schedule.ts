@@ -2,6 +2,9 @@ import { diffDays, type LocalNow } from "./time";
 
 export const CHALLENGE_DAYS = 365;
 
+// Keep at least two scheduled opportunities before midnight (23:30 and 23:45).
+export const LATEST_DAILY_MINUTES = 23 * 60 + 30;
+
 // A text is only sent within this many minutes of its slot, and never after
 // midnight. If the system is down for longer, the text is skipped.
 export const SEND_WINDOW_MINUTES = 120;

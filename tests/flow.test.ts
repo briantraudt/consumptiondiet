@@ -7,11 +7,13 @@ const state = vi.hoisted(() => ({
   db: null as unknown as import("./fake-db").FakeDb,
   sent: [] as Array<{ to: string; body: string }>,
   coachSays: "Take a short walk and text me after." as string | Error,
+  smsFailure: false,
 }));
 
 vi.mock("@/lib/db", () => ({ db: () => state.db }));
 vi.mock("@/lib/twilio", () => ({
   sendSms: async (to: string, body: string) => {
+    if (state.smsFailure) throw new Error("ambiguous provider failure");
     state.sent.push({ to, body });
     return `SM-out-${state.sent.length}`;
   },
@@ -83,6 +85,7 @@ async function signUp(habit = "social-media"): Promise<void> {
 beforeEach(() => {
   state.db = new FakeDb();
   state.sent = [];
+  state.smsFailure = false;
   state.coachSays = "Take a short walk and text me after.";
   process.env.SMS_PROGRAM_ENABLED = "true";
   process.env.TWILIO_FROM_NUMBER = "+15125550100";
@@ -197,6 +200,32 @@ describe("the daily loop", () => {
     expect(enrollment().status).toBe("active");
   });
 
+  it("retries a failed prompt lookup without reserving the day permanently", async () => {
+    state.db.failNextReadOf = "prompts";
+    const first = await runTick(at("2027-01-01", "07:00"));
+    expect(first.errors).toHaveLength(1);
+    expect(state.db.tables.scheduled_sends).toHaveLength(0);
+    expect(await tick(at("2027-01-01", "07:15"))).toHaveLength(1);
+    expect(await tick(at("2027-01-01", "07:30"))).toEqual([]);
+  });
+
+  it("keeps the daily claim after an ambiguous provider error to prevent duplicate sends", async () => {
+    state.smsFailure = true;
+    const first = await runTick(at("2027-01-01", "07:00"));
+    expect(first.errors).toHaveLength(1);
+    expect(state.db.tables.scheduled_sends).toHaveLength(1);
+    state.smsFailure = false;
+    expect(await tick(at("2027-01-01", "07:15"))).toEqual([]);
+  });
+
+  it("rejects an undeliverable late time and sends once at the latest supported time", async () => {
+    expect((await text(ME, "TIME 11:50pm", at("2027-01-01", "12:00")))[0]).toContain("11:30pm");
+    expect((await text(ME, "TIME 11:30pm", at("2027-01-01", "12:01")))[0]).toContain("11:30 PM");
+    expect(await tick(at("2027-01-01", "23:15"))).toEqual([]);
+    expect(await tick(at("2027-01-01", "23:30"))).toHaveLength(1);
+    expect(await tick(at("2027-01-01", "23:45"))).toEqual([]);
+  });
+
   it("records Y/N without a second outgoing routine message", async () => {
     await tick(at("2027-01-01", "07:00"));
     expect(await text(ME, "Y", at("2027-01-01", "20:05"))).toEqual([]);
@@ -286,6 +315,15 @@ describe("the free week and payment", () => {
     expect(daily[0]).toContain(`/pay/${enrollment().result_token}`);
     expect(await tick(at("2027-01-07", "07:15"))).toEqual([]);
     expect(await tick(at("2027-01-07", "20:00"))).toEqual([]);
+  });
+
+  it("recovers the payment invitation after a day-7 preparation failure", async () => {
+    state.db.failNextReadOf = "check_ins";
+    const first = await runTick(at("2027-01-07", "07:00"));
+    expect(first.errors).toHaveLength(1);
+    expect(state.db.tables.scheduled_sends).toHaveLength(0);
+    expect(await tick(at("2027-01-08", "07:00"))).toEqual([expect.stringContaining("/pay/")]);
+    expect(await tick(at("2027-01-08", "07:15"))).toEqual([]);
   });
 
   it("pauses on day 8 if unpaid without a redundant message, and resumes after payment", async () => {

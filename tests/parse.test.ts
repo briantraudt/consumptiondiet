@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ageOn, defaultStartDate, detectOptOutIntent, guessTimeZone, minutesToTime, namesSensitiveHabit,
-  parseBirthDate, parseCommand, parseStartDate, parseTimePair,
+  parseBirthDate, parseCommand, parseDailyTime, parseStartDate, parseTimePair,
 } from "@/lib/parse";
 
 describe("parseCommand", () => {
@@ -55,6 +55,16 @@ describe("parseTimePair", () => {
   it("formats minutes for storage", () => {
     expect(minutesToTime(390)).toBe("06:30");
     expect(minutesToTime(1200)).toBe("20:00");
+  });
+});
+
+describe("parseDailyTime", () => {
+  it("accepts the final supported delivery time and rejects times that could miss midnight", () => {
+    expect(parseDailyTime("11:30pm")).toEqual({ morning: 1410, evening: 1410 });
+    expect(parseDailyTime("11:31pm")).toBeNull();
+    expect(parseDailyTime("11:50pm")).toBeNull();
+    expect(parseDailyTime("23:59")).toBeNull();
+    expect(parseDailyTime("7am 8pm")).toEqual({ morning: 420, evening: 420 });
   });
 });
 

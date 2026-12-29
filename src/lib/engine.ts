@@ -3,7 +3,7 @@
 
 import { appUrl, FREE_DAYS, smsReady, enrollmentReady } from "./config";
 import {
-  activePartner, claim, countCheckIns, displayName, effectiveDay, ENROLLMENT_SELECT, LIVE_STATUSES,
+  activePartner, claim, unclaim, countCheckIns, displayName, effectiveDay, ENROLLMENT_SELECT, LIVE_STATUSES,
   pauseEnrollment, payUrl, resumeEnrollment, textPartner, textUser, type EnrollmentRow,
 } from "./core";
 import { db } from "./db";
@@ -45,9 +45,7 @@ async function hasVideoFor(date: string): Promise<boolean> {
 
 export type TickSummary = { checked: number; sent: number; skipped: number; errors: string[] };
 
-async function sendDue(e: EnrollmentRow, due: DueSend, local: LocalNow): Promise<void> {
-  // One canonical claim (morning) per local calendar day, even on payment or final day.
-  // A failed/ambiguous provider request is not automatically retried; review logs.
+async function prepareDailyMessage(e: EnrollmentRow, due: DueSend, local: LocalNow): Promise<string> {
   let body: string;
   if (!e.paid_at && due.sendDate === e.trial_ends_on) {
     body = texts.freeWeekDone({ won: (await countCheckIns(e.id)).won, payUrl: payUrl(e) });
@@ -61,6 +59,19 @@ async function sendDue(e: EnrollmentRow, due: DueSend, local: LocalNow): Promise
       videoUrl: (await hasVideoFor(local.date)) ? `${appUrl()}/watch` : null,
       missedYesterday: false,
     }, founder);
+  }
+  return body;
+}
+
+async function sendDue(e: EnrollmentRow, due: DueSend, local: LocalNow): Promise<void> {
+  // Retry confirmed preparation failures, but never release a claim after attempting
+  // provider delivery: an ambiguous response may still mean the text was sent.
+  let body: string;
+  try {
+    body = await prepareDailyMessage(e, due, local);
+  } catch (error) {
+    await unclaim(e.id, due.kind, due.sendDate);
+    throw error;
   }
   await textUser(e, "morning", body);
   // Optional and separately consented: at most one weekly update to the partner.

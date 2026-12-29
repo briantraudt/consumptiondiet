@@ -150,7 +150,8 @@ export async function claim(enrollmentId: string, kind: string, sendDate: string
 }
 
 export async function unclaim(enrollmentId: string, kind: string, sendDate: string): Promise<void> {
-  await db().from("scheduled_sends").delete().match({ enrollment_id: enrollmentId, kind, send_date: sendDate });
+  const { error } = await db().from("scheduled_sends").delete().match({ enrollment_id: enrollmentId, kind, send_date: sendDate });
+  if (error) throw new Error(`Could not release a send before provider contact: ${error.message}`);
 }
 
 export async function countCheckIns(enrollmentId: string): Promise<{ won: number; slipped: number }> {

@@ -58,10 +58,10 @@ export const texts = {
     return "That challenge is for 21 and over. Reply with a different habit you want to quit.";
   },
   askTimes() {
-    return "When do you want your daily text? Reply with one time, like 7am or 8pm. Want a later start? Add a date: 7am 1/5.";
+    return "When do you want your daily text? Choose a time up to 11:30pm, like 7am. Want a later start? Add a date: 7am 1/5.";
   },
   askTimesAgain() {
-    return "Reply with one daily text time, like 7am or 8pm.";
+    return "Reply with one daily text time, no later than 11:30pm, like 7am or 8pm.";
   },
   consent(p: { morning: number; evening: number; startLabel: string; free: boolean }) {
     const price = p.free
@@ -132,7 +132,7 @@ export const texts = {
     return `You're signed up. Day 1 comes ${p.startLabel} at ${formatTime(p.morning)}. Text URGE if you need help before then.`;
   },
   timeHelp() {
-    return "To change your daily text time, send TIME with one time, like: TIME 6:30am";
+    return "To change your daily text time, send TIME with one time up to 11:30pm, like: TIME 6:30am";
   },
   timeSet(p: { morning: number; evening: number }) {
     return `Done. Daily text at ${formatTime(p.morning)}.`;
