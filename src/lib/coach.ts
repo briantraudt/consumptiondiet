@@ -18,7 +18,7 @@ function systemPrompt(ctx: CoachContext): string {
   const progress =
     ctx.day >= 1
       ? `They are on day ${ctx.day} of 365 and have won ${ctx.daysWon} day(s) so far.`
-      : "Their year have not started yet.";
+      : "Their year has not started yet.";
 
   return `You are the text-message coach for Consumption Diet, a 365-day program that helps people quit one habit.
 

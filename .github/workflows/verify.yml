@@ -60,4 +60,4 @@ jobs:
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
-          cat tests/annual-schema-setup.sql supabase/migrations/20261229173500_annual_program.sql tests/annual-schema-assert.sql | docker exec -i "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres
+          cat tests/annual-schema-setup.sql supabase/migrations/20261229175125_annual_program.sql tests/annual-schema-assert.sql | docker exec -i "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres
