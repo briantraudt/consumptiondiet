@@ -4,9 +4,9 @@
 
 ## Actual launch scope
 
-A voluntary adult (18+) US 30-day habit-accountability SMS program. Initial available habits: social media, impulse shopping, and binge streaming. No substance, gambling, adult-content, food-restriction, or custom challenges in this SMS launch. No medical treatment, promotional messages, purchased lists, weight-based incentives, or third-party marketing. Withings is separately optional and private, not part of SMS verification.
+A voluntary adult (18+) US 365-day habit-accountability SMS program. Initial available habits: social media, impulse shopping, and binge streaming. No substance, gambling, adult-content, food-restriction, or custom challenges in this SMS launch. No medical treatment, promotional messages, purchased lists, weight-based incentives, or third-party marketing. Withings is separately optional and private, not part of SMS verification.
 
-Recurring service-related messages: morning prompt, evening check-in, occasional challenge/weekly/payment updates, and replies requested by the subscriber. An AI coach replies to inbound texts. A participant may separately opt in to up to one extra founder-written message or video link per day. Optional accountability partner invitations are forwarded by the participant; the partner texts a code themselves after seeing disclosures and can opt out at any time. Partner frequency varies, up to one update per day plus a weekly summary.
+Recurring service-related messages: one scheduled daily prompt and check-in, occasional account/setup/payment updates, and replies requested by the subscriber. An AI coach replies to inbound texts. Founder-written notes or video links are included in the daily message; no separate founder SMS. Optional accountability partner invitations are forwarded by the participant; the partner texts a code themselves after seeing disclosures and can opt out at any time. Partner frequency varies, up to one weekly summary.
 
 ## Public signup and policies
 
@@ -22,10 +22,9 @@ The public enrollment form requests first name, US mobile number, one available 
 
 Use messages from `src/lib/texts.ts` rather than invented copy, with sample values substituted:
 
-- Initial confirmation: Consumption Diet: Hi Sam, thanks for signing up. About 2 msgs/day plus replies. Msg & data rates may apply. Reply YES to continue, STOP to cancel, HELP for help. consumptiondiet.com/terms consumptiondiet.com/privacy
-- Morning: Day 1/30: Pick one reason you want your attention back. Write it down where you'll see it tomorrow. Reply 1 if you're in.
-- Evening: Day 1: Did you win today? Reply Y or N. Rough moment? Tell me what's going on.
-- HELP: Consumption Diet help: hello@consumptiondiet.com. About 2 msgs/day plus replies; frequency varies. Msg & data rates may apply. Reply STOP to cancel.
+- Initial confirmation: Consumption Diet: Hi Sam, thanks for signing up. 1 scheduled msg/day plus replies. Msg & data rates may apply. Reply YES to continue, STOP to cancel, HELP for help. consumptiondiet.com/terms consumptiondiet.com/privacy
+- Morning: Day 1/365: Pick one reason you want your attention back. Write it down where you'll see it tomorrow. Reply Y/N today.
+- HELP: Consumption Diet help: hello@consumptiondiet.com. 1 scheduled msg/day plus replies; frequency varies. Msg & data rates may apply. Reply STOP to cancel.
 - Optional personal founder encouragement: From Brian: Keep going. Video: [private consumptiondiet.com video link]
 
 ## Provider configuration and go-live checklist
@@ -33,6 +32,6 @@ Use messages from `src/lib/texts.ts` rather than invented copy, with sample valu
 1. Verify the actual legal business, website, and support email. Use a dedicated toll-free sender (not a number linked to another app). Prefer a dedicated Twilio subaccount or messaging service.
 2. Submit a truthful description of all offered message types, the public opt-in URL, sample messages and terms/privacy. Keep screenshots of the live opt-in experience. Do not submit until site changes are deployed.
 3. Await approval. Configure incoming SMS webhook POST to https://www.consumptiondiet.com/api/twilio/inbound. Set branded HELP/STOP/START handling in the messaging service (match actual Twilio capability for toll-free). The application records opt-outs; when Twilio sends OptOutType=HELP, it suppresses duplicate HELP replies.
-4. Set server-only Twilio environment variables. Leave SMS_PROGRAM_ENABLED unset or false until the sender is approved. Enable it only for a controlled consenting-adult handset test, then verify initial confirmation, scheduled messages, AI replies, HELP, STOP, START, and optional founder consent.
+4. Set server-only Twilio environment variables. Leave SMS_PROGRAM_ENABLED unset or false until the sender is approved. Enable it only for a controlled consenting-adult handset test, then verify initial confirmation, scheduled messages, AI replies, HELP, STOP, START, and founder content within the daily text.
 5. Configure and verify authenticated recurring scheduler calls to /api/cron/tick before public launch. No real delivery has been tested without approved Twilio credentials.
 6. Verify payments and optional connected scales separately. Do not add deferred habit categories without prior policy, safety and provider review.

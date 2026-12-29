@@ -1,14 +1,12 @@
 import { diffDays, type LocalNow } from "./time";
 
-export const CHALLENGE_DAYS = 30;
+export const CHALLENGE_DAYS = 365;
 
 // A text is only sent within this many minutes of its slot, and never after
 // midnight. If the system is down for longer, the text is skipped.
 export const SEND_WINDOW_MINUTES = 120;
 
-const WEEKLY_START = 16 * 60; // Sunday summary goes out from 4:00 PM local
-
-export type SendKind = "morning" | "evening" | "weekly" | "complete";
+export type SendKind = "morning";
 
 export type DueSend = {
   kind: SendKind;
@@ -43,16 +41,7 @@ export function dueSends(input: ScheduleInput, local: LocalNow): DueSend[] {
     if (inWindow(local.minutes, input.morningMinutes)) {
       due.push({ kind: "morning", ...base });
     }
-    if (inWindow(local.minutes, input.eveningMinutes)) {
-      due.push({ kind: "evening", ...base });
-    }
-    if (local.weekday === 0 && day >= 2 && inWindow(local.minutes, WEEKLY_START)) {
-      due.push({ kind: "weekly", ...base });
-    }
-  }
 
-  if (day === CHALLENGE_DAYS + 1 && inWindow(local.minutes, input.morningMinutes)) {
-    due.push({ kind: "complete", ...base });
   }
 
   return due;

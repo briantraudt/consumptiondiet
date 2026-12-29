@@ -20,8 +20,7 @@ export function smsNumber(): { e164: string; display: string } | null {
 }
 
 export function challengePriceCents(): number {
-  const value = Number(process.env.CHALLENGE_PRICE_CENTS ?? 3100);
-  return Number.isInteger(value) && value > 0 ? value : 3100;
+  return 1200; // One non-renewing annual payment; always matches public disclosures.
 }
 
 export function coachModel(): string {
@@ -42,4 +41,9 @@ export function smsReady(): boolean {
       process.env.TWILIO_AUTH_TOKEN &&
       (process.env.TWILIO_FROM_NUMBER || process.env.TWILIO_MESSAGING_SERVICE_SID),
   );
+}
+
+/** Do not promise a program unless SMS, checkout and scheduling are configured. */
+export function enrollmentReady(): boolean {
+  return smsReady() && Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET && process.env.CRON_SECRET);
 }

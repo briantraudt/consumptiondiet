@@ -116,7 +116,7 @@ export function SignupForm() {
       <label className="flex items-start gap-3 text-sm leading-6 text-white/85">
         <input checked={consent} className="mt-0.5 h-5 w-5 shrink-0 accent-[#4aa23a]" onChange={(e) => setConsent(e.target.checked)} required type="checkbox" />
         <span>
-          I agree to receive recurring automated text messages from Consumption Diet at this number: about 2 a day for 30 days, plus replies and occasional challenge-related updates. Message frequency varies. Consent is not a condition of purchase. Message and data rates may apply. Reply STOP to cancel, HELP for help. See our{" "}
+          I agree to receive recurring automated text messages from Consumption Diet at this number: one scheduled text a day for 365 days, plus setup, payment, account and requested coaching replies. Message frequency varies. Consent is not a condition of purchase. Message and data rates may apply. Reply STOP to cancel, HELP for help. See our{" "}
           <a className="underline" href="/terms">Terms of Service</a> and <a className="underline" href="/privacy">Privacy Policy</a>.
         </span>
       </label>

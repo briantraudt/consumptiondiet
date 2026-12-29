@@ -29,10 +29,10 @@ export function selectFounderMessage(rows: (FounderMessage & { enrollment_id: st
 
 export function founderMorning(p: Parameters<typeof texts.morning>[0], message?: FounderMessage): string {
   if (!message) return texts.morning(p);
-  const note = message.note && validFounderNote(message.note) ? " From Brian: " + message.note : "";
+  const note = message.note && validFounderNote(message.note) ? "From Brian: " + message.note : "";
   const video = message.private_url || (message.youtube_id && /^[A-Za-z0-9_-]{11}$/.test(message.youtube_id)
     ? "https://youtu.be/" + message.youtube_id : p.videoUrl);
-  const body = texts.morning({ ...p, videoUrl: video }) + note;
-  if (body.length <= 306) return body;
-  return texts.morning({ ...p, prompt: "Choose one small action that supports your goal today.", videoUrl: video }) + note;
+  // Personal note replaces the generic prompt, not a second message. A video
+  // takes precedence when both cannot fit within one SMS segment.
+  return texts.morning({ ...p, prompt: note || p.prompt, videoUrl: video });
 }

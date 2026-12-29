@@ -32,10 +32,12 @@ export async function POST(request: Request) {
   const sid = params.MessageSid ?? params.SmsMessageSid;
   if (!from || !sid) return twiml();
 
+  const oidcToken = process.env.VERCEL === "1" ? request.headers.get("x-vercel-oidc-token") : null;
+
   // Answer Twilio right away; do the work (and any reply) afterwards.
   after(async () => {
     try {
-      await handleInbound(from, body, sid, new Date(), params.OptOutType === "HELP");
+      await handleInbound(from, body, sid, new Date(), params.OptOutType === "HELP", oidcToken);
     } catch (err) {
       console.error("inbound text failed", err instanceof Error ? err.message : err);
     }

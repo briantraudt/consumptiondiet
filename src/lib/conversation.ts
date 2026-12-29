@@ -7,11 +7,11 @@ import { approveVideoFromPhone } from "./founder-video";
 import { founderOutreachEnabled } from "./founder-message";
 import { handleFounderConsent, revokeFounderConsent } from "./founder-extra";
 import { coachReply } from "./coach";
-import { appUrl, FREE_DAYS, launchDate, smsNumber } from "./config";
+import { appUrl, FREE_DAYS, launchDate, smsNumber, enrollmentReady } from "./config";
 import {
-  activePartner, claim, countCheckIns, displayName, effectiveDay, ENROLLMENT_SELECT, liveEnrollment,
+  countCheckIns, displayName, effectiveDay, ENROLLMENT_SELECT, liveEnrollment,
   logMessage, partnerOf, pauseEnrollment, payUrl, resumeEnrollment, sentSystemTextRecently,
-  textPartner, textPerson, textUser, type EnrollmentRow, type PartnerRow, type UserRow,
+  textPerson, textUser, type EnrollmentRow, type PartnerRow, type UserRow,
 } from "./core";
 import { db } from "./db";
 import { habitPhrase } from "./engine";
@@ -20,14 +20,14 @@ import { validWebOptIn } from "./web-signup";
 import { classifyInbound, detectSafetyFlag } from "./inbound";
 import {
   defaultStartDate, detectOptOutIntent, guessTimeZone, minutesToTime,
-  parseCommand, parseStartDate, parseTimePair, type Command,
+  parseCommand, parseStartDate, parseDailyTime, type Command,
 } from "./parse";
 import { CHALLENGE_DAYS } from "./schedule";
 import { startLabel, texts } from "./texts";
 import { addDays, diffDays, localNow, timeToMinutes } from "./time";
 import { sendSms } from "./twilio";
 
-const COACH_DAILY_LIMIT = 40;
+const COACH_DAILY_LIMIT = 3;
 const COACH_HISTORY = 10;
 const MAX_START_DAYS_AHEAD = 90;
 
@@ -89,7 +89,7 @@ async function begin(user: UserRow, now: Date): Promise<void> {
 
 /** One confirmation text, only after documented adult web opt-in. */
 export async function startFromWeb(user: UserRow): Promise<boolean> {
-  if (user.convo_state !== "web_pending" || !validWebOptIn(user)) return false;
+  if (!enrollmentReady() || user.convo_state !== "web_pending" || !validWebOptIn(user)) return false;
   // Claim this state before sending so repeated form submissions and ticks cannot
   // independently send a first text. Ambiguous failures require explicit support.
   const { data, error } = await db().from("users").update({ convo_state: "ob_web_confirm" })
@@ -126,7 +126,7 @@ async function onboardTimeZone(user: UserRow, body: string, now: Date): Promise<
 
 async function onboardTimes(user: UserRow, body: string, now: Date): Promise<void> {
   const data = user.convo_data as Onboarding;
-  const pair = parseTimePair(body);
+  const pair = parseDailyTime(body);
   if (!pair) {
     await textPerson(user, "onboarding", texts.askTimesAgain());
     return;
@@ -223,34 +223,21 @@ async function recordCheckIn(e: EnrollmentRow, date: string, won: boolean): Prom
     .upsert({ enrollment_id: e.id, day: date, won, day_number: day }, { onConflict: "enrollment_id,day" });
   if (error) throw new Error(`Could not save check-in: ${error.message}`);
 
-  const counts = await countCheckIns(e.id);
-  if (won) {
-    await textUser(e, "checkin_reply", texts.win({ won: counts.won, day }));
-    return;
-  }
-  await textUser(e, "checkin_reply", texts.loss({ won: counts.won, day }));
-  if (activePartner(e) && (await claim(e.id, "partner_alert", date))) {
-    await textPartner(e, "partner_alert", texts.partnerMissed({ firstName: displayName(e.users) }));
-  }
+  // Routine Y/N check-ins are saved quietly. STATS is available on request.
 }
 
-/** The day a Y or N answers: the last evening check-in we asked, if it's still unanswered. */
+/** Y/N answers the most recent daily message within one local day. */
 async function openCheckInDate(e: EnrollmentRow, localDate: string): Promise<string | null> {
   const { data } = await db()
     .from("scheduled_sends")
     .select("send_date")
     .eq("enrollment_id", e.id)
-    .eq("kind", "evening")
+    .eq("kind", "morning")
     .order("send_date", { ascending: false })
     .limit(1);
   const lastAsked = data?.[0]?.send_date as string | undefined;
   if (!lastAsked || diffDays(localDate, lastAsked) > 1) return null;
-  const { count } = await db()
-    .from("check_ins")
-    .select("id", { count: "exact", head: true })
-    .eq("enrollment_id", e.id)
-    .eq("day", lastAsked);
-  return (count ?? 0) === 0 ? lastAsked : null;
+  return lastAsked; // A repeat Y/N safely updates the same day's check-in.
 }
 
 async function partnerCommand(e: EnrollmentRow, arg: string): Promise<void> {
@@ -309,19 +296,16 @@ async function acceptPartner(sender: UserRow, code: string, now: Date): Promise<
   await textUser(e, "system", texts.partnerJoined());
 }
 
-async function coach(e: EnrollmentRow, body: string, inboundId: string, now: Date): Promise<void> {
+async function coach(e: EnrollmentRow, body: string, inboundId: string, now: Date, oidcToken?: string | null): Promise<void> {
   const since = new Date(now.getTime() - 86_400_000).toISOString();
-  const { count } = await db()
+  const { count, error } = await db()
     .from("messages")
     .select("id", { count: "exact", head: true })
     .eq("user_id", e.user_id)
     .eq("direction", "out")
     .eq("kind", "coach")
     .gte("created_at", since);
-  if ((count ?? 0) >= COACH_DAILY_LIMIT) {
-    await textUser(e, "coach", texts.coachUnavailable());
-    return;
-  }
+  if (error || (count ?? 0) >= COACH_DAILY_LIMIT) return;
 
   const { data: recent } = await db()
     .from("messages")
@@ -342,7 +326,7 @@ async function coach(e: EnrollmentRow, body: string, inboundId: string, now: Dat
       daysWon: (await countCheckIns(e.id)).won,
       history,
       message: body,
-    });
+    }, oidcToken);
     await textUser(e, "coach", reply);
   } catch (err) {
     console.error("coach failed", { enrollmentId: e.id, message: err instanceof Error ? err.message : err });
@@ -367,10 +351,10 @@ async function runCommand(e: EnrollmentRow, command: Command, now: Date): Promis
       await sendStatus(e, now);
       return;
     case "menu":
-      await textUser(e, "command", texts.menu(founderOutreachEnabled()) + (withingsEnabled() ? " SCALE: optional private scale connection." : ""));
+      await textUser(e, "command", texts.menu(false) + (withingsEnabled() ? " SCALE: optional private scale connection." : ""));
       return;
     case "time": {
-      const pair = parseTimePair(command.arg);
+      const pair = parseDailyTime(command.arg);
       if (!pair) {
         await textUser(e, "command", texts.timeHelp());
         return;
@@ -417,10 +401,7 @@ async function runCommand(e: EnrollmentRow, command: Command, now: Date): Promis
       }
       return;
     case "commit":
-      if (e.status !== "paused" && day >= 1 && day <= CHALLENGE_DAYS && (await claim(e.id, "commit", local.date))) {
-        await textUser(e, "command", texts.commitAck());
-      }
-      return;
+      return; // Legacy morning commitment is no longer a second text.
     case "delete":
       return; // handled before we get here
   }
@@ -428,7 +409,7 @@ async function runCommand(e: EnrollmentRow, command: Command, now: Date): Promis
 
 // ---------------------------------------------------------------- entry point
 
-export async function handleInbound(from: string, body: string, sid: string, now: Date = new Date(), carrierHandledHelp = false): Promise<void> {
+export async function handleInbound(from: string, body: string, sid: string, now: Date = new Date(), carrierHandledHelp = false, oidcToken?: string | null): Promise<void> {
   if (!/^\+1\d{10}$/.test(from)) return; // US numbers only
 
   const user = await getOrCreateUser(from);
@@ -568,7 +549,7 @@ export async function handleInbound(from: string, body: string, sid: string, now
     return;
   }
 
-  // 9. Y or N answers the evening check-in, if one is waiting.
+  // 9. Y or N answers the latest daily check-in; no extra acknowledgment.
   if (intent === "yes" || intent === "no") {
     const date = await openCheckInDate(e, localNow(now, e.users.timezone).date);
     if (date) {
@@ -578,7 +559,7 @@ export async function handleInbound(from: string, body: string, sid: string, now
   }
 
   // 10. Anything else goes to the coach.
-  await coach(e, body, logged.id, now);
+  await coach(e, body, logged.id, now, oidcToken);
 }
 
 async function optOut(user: UserRow, now: Date): Promise<void> {

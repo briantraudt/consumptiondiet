@@ -67,23 +67,17 @@ describe("dueSends", () => {
       { kind: "morning", sendDate: "2027-01-08", dayNumber: 1 },
     ]);
     expect(dueSends(paused, at("2027-01-07", 7 * 60))).toEqual([]);
-    expect(dueSends(paused, at("2027-02-07", 7 * 60)).map((d) => d.kind)).toEqual(["complete"]);
+    expect(dueSends(paused, at("2028-01-07", 7 * 60)).map((d) => d.kind)).toEqual(["morning"]);
+    expect(dueSends(paused, at("2028-01-08", 7 * 60))).toEqual([]);
   });
 
-  it("sends the evening check-in at the chosen time", () => {
-    expect(kinds("2027-01-01", 20 * 60)).toEqual(["evening"]);
-    expect(kinds("2027-01-30", 20 * 60)).toEqual(["evening"]);
+  it("does not send separate evening or Sunday messages", () => {
+    expect(kinds("2027-01-01", 20 * 60)).toEqual([]);
+    expect(kinds("2027-01-03", 16 * 60, 0)).toEqual([]);
+    expect(kinds("2027-01-03", 7 * 60, 0)).toEqual(["morning"]);
   });
-
-  it("sends the Sunday summary from 4 PM, but not on day 1", () => {
-    expect(kinds("2027-01-03", 16 * 60, 0)).toEqual(["weekly"]);
-    expect(kinds("2027-01-03", 16 * 60, 1)).toEqual([]);
-    expect(dueSends({ ...input, startDate: "2027-01-03" }, at("2027-01-03", 16 * 60, 0))).toEqual([]);
-  });
-
-  it("sends the wrap-up on the morning of day 31 and nothing else after day 30", () => {
-    expect(kinds("2027-01-31", 7 * 60)).toEqual(["complete"]);
-    expect(kinds("2027-01-31", 20 * 60)).toEqual([]);
-    expect(kinds("2027-02-01", 7 * 60)).toEqual([]);
+  it("includes day 365 and never schedules day 366", () => {
+    expect(kinds("2027-12-31", 7 * 60)).toEqual(["morning"]);
+    expect(kinds("2028-01-01", 7 * 60)).toEqual([]);
   });
 });

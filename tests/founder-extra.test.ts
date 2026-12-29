@@ -10,13 +10,13 @@ const base = {
 } as EnrollmentRow;
 const now=new Date("2027-01-05T16:00:00Z");
 describe("founder extra eligibility",()=>{
-  it("allows only active trial or paid days during local daytime",()=>{
-    expect(eligibleFounderExtra(base,now)).toBe(true);
+  it("disables extra sends during both trial and paid days",()=>{
+    expect(eligibleFounderExtra(base,now)).toBe(false);
     expect(eligibleFounderExtra({...base,status:"paused"},now)).toBe(false);
     expect(eligibleFounderExtra({...base,status:"scheduled"},now)).toBe(false);
     expect(eligibleFounderExtra(base,new Date("2027-01-05T08:00:00Z"))).toBe(false);
     expect(eligibleFounderExtra(base,new Date("2027-01-08T16:00:00Z"))).toBe(false);
-    expect(eligibleFounderExtra({...base,paid_at:"2027-01-05T16:00:00Z"},new Date("2027-01-08T16:00:00Z"))).toBe(true);
+    expect(eligibleFounderExtra({...base,paid_at:"2027-01-05T16:00:00Z"},new Date("2027-01-08T16:00:00Z"))).toBe(false);
   });
   it("honors opt-out and missing program consent",()=>{
     expect(eligibleFounderExtra({...base,users:{...base.users,sms_opted_out_at:now.toISOString()}},now)).toBe(false);

@@ -80,6 +80,18 @@ export function parseTimePair(text: string): { morning: number; evening: number 
   return { morning, evening };
 }
 
+/** One scheduled message time. Accept an old two-time reply by retaining its first time. */
+export function parseDailyTime(text: string): { morning: number; evening: number } | null {
+  const tokens = timeTokens(text);
+  if (tokens.length === 2) {
+    const old = parseTimePair(text);
+    return old ? { morning: old.morning, evening: old.morning } : null;
+  }
+  if (tokens.length !== 1) return null;
+  const time = toMinutes(tokens[0], "am");
+  return { morning: time, evening: time };
+}
+
 const US_ZONES = [
   "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles",
   "America/Anchorage", "Pacific/Honolulu",

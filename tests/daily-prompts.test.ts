@@ -6,14 +6,14 @@ import { texts } from "@/lib/texts";
 
 describe("daily challenge curriculum", () => {
   for (const habit of HABITS.filter((h) => !HELD_HABITS.has(h.slug))) {
-    it(`covers all 30 days for ${habit.slug} with distinct, private, SMS-safe prompts`, () => {
-      const prompts = Array.from({ length: 30 }, (_, i) => dailyPrompt(habit.slug, i + 1));
-      expect(new Set(prompts).size).toBe(30);
+    it(`covers all 365 days for ${habit.slug} with distinct, private, SMS-safe prompts`, () => {
+      const prompts = Array.from({ length: 365 }, (_, i) => dailyPrompt(habit.slug, i + 1));
+      expect(new Set(prompts).size).toBe(365);
       for (const [i, prompt] of prompts.entries()) {
         expect(prompt).toBeTruthy();
         const body = texts.morning({ day: i + 1, prompt: prompt!, missedYesterday: true, videoUrl: "https://www.consumptiondiet.com/watch" });
         expect(namesSensitiveHabit(body)).toBe(false);
-        expect(body.length).toBeLessThanOrEqual(306);
+        expect(body.length).toBeLessThanOrEqual(160);
       }
     });
   }
@@ -26,7 +26,7 @@ describe("daily challenge curriculum", () => {
   it("provides general prompts for unknown tracks and rejects invalid days", () => {
     expect(dailyPrompt("custom", 1)).toBe(dailyPrompt("other", 1));
     expect(dailyPrompt("constructor", 1)).toBe(dailyPrompt("other", 1));
-    for (const day of [0, 31, 1.5, NaN]) expect(dailyPrompt("other", day)).toBeUndefined();
+    for (const day of [0, 366, 1.5, NaN]) expect(dailyPrompt("other", day)).toBeUndefined();
   });
   it("rejects unsafe database overrides and preserves neutral overrides", () => {
     expect(safeDailyPrompt("Avoid alcohol today.")).toBeUndefined();

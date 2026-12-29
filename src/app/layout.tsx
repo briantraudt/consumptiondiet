@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Consumption Diet | Consume Less. Live Better.",
   description:
-    "Quit one habit in 30 days. A text each morning, a check-in each night, and a coach by text when it gets hard.",
+    "A year of intentional living. One text a day, one habit at a time. $12 for 365 days.",
   metadataBase: new URL("https://consumptiondiet.com"),
   openGraph: {
     title: "Consumption Diet",

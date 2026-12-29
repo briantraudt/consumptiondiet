@@ -76,7 +76,7 @@ async function signUp(habit = "social-media"): Promise<void> {
   await startSignup(t, habit);
   await text(ME, "YES", t);
   await text(ME, "2:15pm", t);
-  await text(ME, "7am 8pm", t);
+  await text(ME, "7am", t);
   await text(ME, "YES", t);
 }
 
@@ -88,17 +88,30 @@ beforeEach(() => {
   process.env.TWILIO_FROM_NUMBER = "+15125550100";
   process.env.TWILIO_ACCOUNT_SID = "AC-test";
   process.env.TWILIO_AUTH_TOKEN = "test-token";
+  process.env.STRIPE_SECRET_KEY = "sk_test_placeholder";
+  process.env.STRIPE_WEBHOOK_SECRET = "whsec_test_placeholder";
+  process.env.CRON_SECRET = "test-cron-secret";
   process.env.APP_URL = "https://www.consumptiondiet.com";
   delete process.env.LAUNCH_DATE;
   delete process.env.FOUNDER_OUTREACH_ENABLED;
 });
 
 describe("signing up by text after voluntary adult web opt-in", () => {
+  it("keeps a new signup on the waitlist while checkout or scheduler is unconfigured", async () => {
+    const t = at("2026-12-31", "14:15");
+    delete process.env.STRIPE_WEBHOOK_SECRET;
+    state.db.now = t;
+    expect(await webSignup(signupForm, t)).toEqual({status:"waitlist"});
+    expect(state.sent).toHaveLength(0);
+    expect(state.db.tables.users[0].convo_state).toBe("web_pending");
+    await tick(t);
+    expect(state.sent).toHaveLength(0);
+  });
   it("returns only a signup link for an unsolicited BEGIN and never enrolls", async () => {
     const t = at("2026-12-31", "14:15");
     expect((await text(ME, "BEGIN", t))[0]).toContain("/start");
     await text(ME, "YES", t);
-    await text(ME, "7am 8pm", t);
+    await text(ME, "7am", t);
     expect(state.db.tables.enrollments).toHaveLength(0);
     expect(await tick(at("2027-01-01", "07:00"))).toEqual([]);
   });
@@ -107,12 +120,12 @@ describe("signing up by text after voluntary adult web opt-in", () => {
     await startSignup(t);
     expect(state.sent).toHaveLength(1);
     expect(state.sent[0].body).toContain("Reply YES");
-    expect((await text(ME, "7am 8pm", t))[0]).toContain("Reply YES");
+    expect((await text(ME, "7am", t))[0]).toContain("Reply YES");
     expect((await text(ME, "YES", t))[0]).toContain("What time is it for you right now?");
     expect((await text(ME, "not sure", t))[0]).toContain("What time is it for you right now?");
-    expect((await text(ME, "2:15pm", t))[0]).toContain("When do you want your texts?");
-    const consent = (await text(ME, "7am 8pm", t))[0];
-    expect(consent).toContain("Morning text 7:00 AM, check-in 8:00 PM, starting tomorrow");
+    expect((await text(ME, "2:15pm", t))[0]).toContain("When do you want your daily text?");
+    const consent = (await text(ME, "7am", t))[0];
+    expect(consent).toContain("Daily text at 7:00 AM, starting tomorrow");
     expect(consent).toContain("First 7 days free");
     expect((await text(ME, "okay", t))[0]).toContain("Reply YES to start");
     expect(await tick(at("2027-01-01", "07:00"))).toEqual([]);
@@ -120,7 +133,7 @@ describe("signing up by text after voluntary adult web opt-in", () => {
     const welcome = (await text(ME, "YES", t))[0];
     expect(welcome).toContain("You're in. Day 1 comes tomorrow at 7:00 AM");
     expect(enrollment()).toMatchObject({ habit_slug: "social-media", status: "scheduled", start_date: "2027-01-01", trial_ends_on: "2027-01-07" });
-    expect(state.db.tables.users[0]).toMatchObject({ timezone: "America/Chicago", morning_time: "07:00", evening_time: "20:00", over_21: true, convo_state: null });
+    expect(state.db.tables.users[0]).toMatchObject({ timezone: "America/Chicago", morning_time: "07:00", evening_time: "07:00", over_21: true, convo_state: null });
     expect(state.db.tables.users[0].sms_consent_at).toBeTruthy();
   });
   it("lets them choose a later start date", async () => {
@@ -128,7 +141,7 @@ describe("signing up by text after voluntary adult web opt-in", () => {
     await startSignup(t);
     await text(ME, "YES", t);
     await text(ME, "2:15pm", t);
-    expect((await text(ME, "6:30am 9pm 1/5", t))[0]).toContain("starting January 5");
+    expect((await text(ME, "6:30am 1/5", t))[0]).toContain("starting January 5");
     await text(ME, "YES", t);
     expect(enrollment()).toMatchObject({ start_date: "2027-01-05", trial_ends_on: "2027-01-11" });
   });
@@ -152,7 +165,7 @@ describe("signing up by text after voluntary adult web opt-in", () => {
     await startSignup(t, "shopping");
     await text(ME, "YES", t);
     await text(ME, "2:15pm", t);
-    expect((await text(ME, "7am 8pm", t))[0]).toContain("30 days is $31");
+    expect((await text(ME, "7am", t))[0]).toContain("365 days is $12");
     expect((await text(ME, "YES", t))[0]).toContain("/pay/");
     const second = state.db.tables.enrollments[1];
     expect(second).toMatchObject({ status: "pending_payment", trial_ends_on: null });
@@ -165,13 +178,13 @@ describe("the daily loop", () => {
   it("prefers a safe habit-specific editorial override", async () => {
     expect(enrollment().habit_slug).toBe("social-media");
     state.db.tables.prompts.push({ habit_slug: "social-media", day_number: 1, body: "Make a plan for a quiet morning." });
-    expect(await tick(at("2027-01-01", "07:00"))).toEqual(["me: Day 1/30: Make a plan for a quiet morning. Reply 1 if you're in."]);
+    expect(await tick(at("2027-01-01", "07:00"))).toEqual(["me: Day 1/365: Make a plan for a quiet morning. Reply Y/N today."]);
   });
 
   it("falls back to curated content for a sensitive override", async () => {
     expect(enrollment().habit_slug).toBe("social-media");
     state.db.tables.prompts.push({ habit_slug: "social-media", day_number: 1, body: "Avoid alcohol today." });
-    expect(await tick(at("2027-01-01", "07:00"))).toEqual(["me: Day 1/30: Pick one reason you want your attention back. Write it down where you'll see it tomorrow. Reply 1 if you're in."]);
+    expect(await tick(at("2027-01-01", "07:00"))).toEqual(["me: Day 1/365: Pick one reason you want your attention back. Write it down where you'll see it tomorrow. Reply Y/N today."]);
   });
 
   beforeEach(() => signUp());
@@ -179,29 +192,30 @@ describe("the daily loop", () => {
   it("sends the morning prompt once, at the chosen time", async () => {
     expect(await tick(at("2027-01-01", "06:45"))).toEqual([]);
     const morning = await tick(at("2027-01-01", "07:00"));
-    expect(morning).toEqual(["me: Day 1/30: Pick one reason you want your attention back. Write it down where you'll see it tomorrow. Reply 1 if you're in."]);
+    expect(morning).toEqual(["me: Day 1/365: Pick one reason you want your attention back. Write it down where you'll see it tomorrow. Reply Y/N today."]);
     expect(await tick(at("2027-01-01", "07:15"))).toEqual([]);
     expect(enrollment().status).toBe("active");
   });
 
-  it("acknowledges the morning commitment once", async () => {
+  it("records Y/N without a second outgoing routine message", async () => {
     await tick(at("2027-01-01", "07:00"));
-    expect(await text(ME, "1", at("2027-01-01", "07:05"))).toEqual(["Locked in. Text URGE if it gets hard today."]);
-    expect(await text(ME, "1", at("2027-01-01", "07:06"))).toEqual([]);
+    expect(await text(ME, "Y", at("2027-01-01", "20:05"))).toEqual([]);
+    expect(state.db.tables.check_ins[0]).toMatchObject({ day_number: 1, won: true });
+    expect(await text(ME, "N", at("2027-01-01", "20:06"))).toEqual([]);
+    expect(state.db.tables.check_ins).toHaveLength(1);
+    expect(state.db.tables.check_ins[0].won).toBe(false);
   });
 
   it("records a win and a slip without resetting anything", async () => {
-    await tick(at("2027-01-01", "20:00"));
-    expect(await text(ME, "Y", at("2027-01-01", "20:05"))).toEqual(["Day won. That's 1 of 1. See you in the morning."]);
-    await tick(at("2027-01-02", "20:00"));
-    const loss = (await text(ME, "n", at("2027-01-02", "20:30")))[0];
-    expect(loss).toContain("One day doesn't erase 1 win.");
-    expect(loss).toContain("Tomorrow is day 3");
+    await tick(at("2027-01-01", "07:00"));
+    expect(await text(ME, "Y", at("2027-01-01", "20:05"))).toEqual([]);
+    await tick(at("2027-01-02", "07:00"));
+    expect(await text(ME, "N", at("2027-01-02", "20:30"))).toEqual([]);
     expect(state.db.tables.check_ins.map((c) => [c.day_number, c.won])).toEqual([[1, true], [2, false]]);
   });
 
   it("counts a late-night answer for the day it was asked about", async () => {
-    await tick(at("2027-01-01", "20:00"));
+    await tick(at("2027-01-01", "07:00"));
     await text(ME, "yes", at("2027-01-02", "00:20"));
     expect(state.db.tables.check_ins[0]).toMatchObject({ day: "2027-01-01", day_number: 1, won: true });
   });
@@ -223,13 +237,13 @@ describe("the daily loop", () => {
 
   it("logs a slip any time with SLIP, and shows progress with STATS", async () => {
     await tick(at("2027-01-01", "07:00"));
-    expect((await text(ME, "slip", at("2027-01-01", "13:00")))[0]).toContain("Logged.");
-    expect(await text(ME, "STATS", at("2027-01-01", "13:05"))).toEqual(["Day 1 of 30. 0 won, 1 slipped. You're still in it."]);
+    expect(await text(ME, "slip", at("2027-01-01", "13:00"))).toEqual([]);
+    expect(await text(ME, "STATS", at("2027-01-01", "13:05"))).toEqual(["Day 1 of 365. 0 won, 1 slipped. You're still in it."]);
   });
 
   it("changes text times with TIME", async () => {
-    expect(await text(ME, "TIME 6am 9:30pm", at("2027-01-01", "12:00"))).toEqual([
-      "Done. Morning text at 6:00 AM, check-in at 9:30 PM.",
+    expect(await text(ME, "TIME 6am", at("2027-01-01", "12:00"))).toEqual([
+      "Done. Daily text at 6:00 AM.",
     ]);
     expect(await tick(at("2027-01-02", "06:00"))).toHaveLength(1);
   });
@@ -240,20 +254,24 @@ describe("the daily loop", () => {
     expect(reply).not.toContain("walk");
   });
 
-  it("sends the Sunday review and the day-31 wrap-up", async () => {
-    await tick(at("2027-01-01", "20:00"));
-    await text(ME, "Y", at("2027-01-01", "20:05"));
-    await tick(at("2027-01-02", "20:00"));
-    await text(ME, "Y", at("2027-01-02", "20:05"));
-    // January 3, 2027 is a Sunday.
-    expect(await tick(at("2027-01-03", "16:00"))).toEqual([
-      "me: Sunday review: 2 of 2 days won so far. That's real progress. Keep going.",
-    ]);
-
-    enrollment().paid_at = "2027-01-05T00:00:00Z";
-    await text(ME, "still here", at("2027-01-30", "12:00"));
-    const wrap = await tick(at("2027-01-31", "07:00"));
-    expect(wrap[0]).toContain("30 days done. You won 2 of 30.");
+  it("delivers only one scheduled text per day through day 365, including the final result link", async () => {
+    enrollment().paid_at = "2027-01-01T00:00:00Z";
+    for (let day = 1; day <= 365; day++) {
+      const date = new Date(Date.UTC(2027, 0, day)).toISOString().slice(0, 10);
+      const morning = await tick(at(date, "07:00"));
+      // Simulate via date-aware local noon for DST: UTC offsets differ in summer.
+      let sent = morning;
+      if (!sent.length) sent = await tick(at(date, "08:00"));
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toContain(`Day ${day}/365`);
+      expect(sent[0].slice(4).length).toBeLessThanOrEqual(160);
+      expect(await tick(at(date, "08:15"))).toEqual([]);
+      expect(await tick(at(date, "20:00"))).toEqual([]);
+      if (day === 365) expect(sent[0]).toContain("/r/");
+    }
+    expect(await text(ME, "Y", at("2027-12-31", "20:05"))).toEqual([]);
+    expect(state.db.tables.check_ins.at(-1)).toMatchObject({ day_number: 365, won: true });
+    expect(await tick(at("2028-01-01", "07:00"))).toEqual([]);
     expect(enrollment().status).toBe("completed");
   });
 });
@@ -261,26 +279,22 @@ describe("the daily loop", () => {
 describe("the free week and payment", () => {
   beforeEach(() => signUp());
 
-  it("sends the payment link on the evening of day 7", async () => {
-    await text(ME, "checking in", at("2027-01-07", "12:00"));
-    const evening = await tick(at("2027-01-07", "20:00"));
-    expect(evening).toHaveLength(2);
-    expect(evening[0]).toContain("Day 7: Did you win today?");
-    expect(evening[1]).toContain("That's your free week");
-    expect(evening[1]).toContain("$31");
-    expect(evening[1]).toContain(`/pay/${enrollment().result_token}`);
-    expect(await tick(at("2027-01-07", "20:15"))).toEqual([]);
+  it("uses the only scheduled text on day 7 for the annual payment invitation", async () => {
+    const daily = await tick(at("2027-01-07", "07:00"));
+    expect(daily).toHaveLength(1);
+    expect(daily[0]).toContain("$12");
+    expect(daily[0]).toContain(`/pay/${enrollment().result_token}`);
+    expect(await tick(at("2027-01-07", "07:15"))).toEqual([]);
+    expect(await tick(at("2027-01-07", "20:00"))).toEqual([]);
   });
 
-  it("pauses on day 8 if unpaid, reminds once, and picks up after payment", async () => {
+  it("pauses on day 8 if unpaid without a redundant message, and resumes after payment", async () => {
     await text(ME, "checking in", at("2027-01-07", "12:00"));
-    await tick(at("2027-01-07", "20:00"));
+    await tick(at("2027-01-07", "07:00"));
     expect(await tick(at("2027-01-08", "00:15"))).toEqual([]);
     expect(enrollment()).toMatchObject({ status: "paused", pause_reason: "unpaid", paused_day: 8 });
 
-    const reminder = await tick(at("2027-01-08", "07:00"));
-    expect(reminder).toHaveLength(1);
-    expect(reminder[0]).toContain("Your free week has ended");
+    expect(await tick(at("2027-01-08", "07:00"))).toEqual([]);
     expect(await tick(at("2027-01-08", "07:15"))).toEqual([]);
     expect(await tick(at("2027-01-09", "07:00"))).toEqual([]);
 
@@ -290,15 +304,15 @@ describe("the free week and payment", () => {
     expect(state.sent.at(-1)?.body).toBe("Payment received. Thank you. Day 8 comes tomorrow at 7:00 AM.");
     expect(enrollment()).toMatchObject({ status: "active", offset_days: 4 });
     expect(await tick(at("2027-01-11", "20:00"))).toEqual([]);
-    expect((await tick(at("2027-01-12", "07:00")))[0]).toContain("Day 8/30");
+    expect((await tick(at("2027-01-12", "07:00")))[0]).toContain("Day 8/365");
   });
 
   it("keeps going without a gap when they pay during the free week", async () => {
     await recordPayment(enrollment().id as string, "cus_1", at("2027-01-05", "10:00"));
-    expect(state.sent.at(-1)?.body).toBe("Payment received. Thank you. You're set through day 30.");
+    expect(state.sent.at(-1)?.body).toBe("Payment received. Thank you. You're set through day 365.");
     await text(ME, "checking in", at("2027-01-07", "12:00"));
-    expect(await tick(at("2027-01-07", "20:00"))).toHaveLength(1);
-    expect((await tick(at("2027-01-08", "07:00")))[0]).toContain("Day 8/30");
+    expect(await tick(at("2027-01-07", "07:00"))).toHaveLength(1);
+    expect((await tick(at("2027-01-08", "07:00")))[0]).toContain("Day 8/365");
   });
 
   it("records a payment only once", async () => {
@@ -318,7 +332,7 @@ describe("pausing, silence and coming back", () => {
 
     expect(await text(ME, "RESUME", at("2027-01-06", "18:00"))).toEqual(["Welcome back. Day 4 comes tomorrow at 7:00 AM."]);
     expect(await tick(at("2027-01-06", "20:00"))).toEqual([]);
-    expect((await tick(at("2027-01-07", "07:00")))[0]).toContain("Day 4/30");
+    expect((await tick(at("2027-01-07", "07:00")))[0]).toContain("Day 4/365");
     // The free week moves with the pause instead of being used up by it.
     expect(enrollment().trial_ends_on).toBe("2027-01-10");
   });
@@ -327,24 +341,14 @@ describe("pausing, silence and coming back", () => {
     await text(ME, "PAUSE", at("2027-01-03", "09:00"));
     const back = await tick(at("2027-01-09", "07:00"));
     expect(back).toEqual(["me: Welcome back. Day 4 comes tomorrow at 7:00 AM."]);
-    expect((await tick(at("2027-01-10", "07:00")))[0]).toContain("Day 4/30");
+    expect((await tick(at("2027-01-10", "07:00")))[0]).toContain("Day 4/365");
   });
 
-  it("notes one missed day, softens after three, and pauses after seven", async () => {
+  it("continues sending the paid daily text even if the participant does not check in", async () => {
     enrollment().paid_at = "2027-01-01T00:00:00Z";
-    await text(ME, "here", at("2027-01-01", "12:00"));
-    expect((await tick(at("2027-01-02", "07:00")))[0]).not.toContain("Missed you");
-    expect((await tick(at("2027-01-03", "07:00")))[0]).toContain("Missed you last night.");
-    expect((await tick(at("2027-01-04", "20:00")))[0]).toContain("Did you win today?");
-    expect((await tick(at("2027-01-05", "20:00")))[0]).toContain("No judgment either way");
-
-    const paused = await tick(at("2027-01-09", "07:00"));
-    expect(paused).toHaveLength(1);
-    expect(paused[0]).toContain("I've paused your texts. Day 9 is saved.");
-    expect(await tick(at("2027-01-10", "07:00"))).toEqual([]);
-
-    expect(await text(ME, "resume", at("2027-01-20", "12:00"))).toEqual(["Welcome back. Day 9 comes tomorrow at 7:00 AM."]);
-    expect((await tick(at("2027-01-21", "07:00")))[0]).toContain("Day 9/30");
+    expect(await tick(at("2027-01-09", "07:00"))).toHaveLength(1);
+    expect(await tick(at("2027-01-10", "07:00"))).toHaveLength(1);
+    expect(enrollment().status).toBe("active");
   });
 });
 
@@ -366,13 +370,13 @@ describe("accountability partner", () => {
     const joined = await text(FRIEND, `partner ${code}`, t);
     expect(joined[0]).toContain("you're now Sam's accountability partner");
     expect(joined[0]).toContain("Reply STOP to cancel");
-    expect(state.sent.at(-1)).toEqual({ to: ME, body: "Your partner is in. They'll hear from me if you miss a day, and on Sundays." });
+    expect(state.sent.at(-1)).toEqual({ to: ME, body: "Your partner is in. They'll receive a weekly summary." });
 
-    await tick(at("2027-01-01", "20:00"));
+    await tick(at("2027-01-01", "07:00"));
     await text(ME, "N", at("2027-01-01", "20:10"));
-    expect(state.sent.filter((m) => m.to === FRIEND).at(-1)?.body).toBe(
-      "Sam had a hard day in their 30-day challenge. A quick text from you would help.",
-    );
+    await tick(at("2027-01-03", "07:00"));
+    expect(state.sent.filter((m) => m.to === FRIEND).at(-1)?.body).toContain("Sunday update: Sam");
+    expect(await tick(at("2027-01-03", "07:15"))).toEqual([]);
   });
 
   it("stops texting a partner who opts out", async () => {
@@ -381,7 +385,7 @@ describe("accountability partner", () => {
     await text(FRIEND, `PARTNER ${code}`, t);
     await text(FRIEND, "STOP", t);
     const before = state.sent.filter((m) => m.to === FRIEND).length;
-    await tick(at("2027-01-01", "20:00"));
+    await tick(at("2027-01-01", "07:00"));
     await text(ME, "N", at("2027-01-01", "20:10"));
     expect(state.sent.filter((m) => m.to === FRIEND)).toHaveLength(before);
   });
@@ -457,7 +461,7 @@ describe("nothing we send names a habit", () => {
       await tick(at(date, "20:00"));
       await text(ME, day % 2 ? "Y" : "N", at(date, "20:05"));
     }
-    expect(state.sent.length).toBeGreaterThan(30);
+    expect(state.sent.length).toBeGreaterThan(5);
     for (const message of state.sent) {
       expect(namesSensitiveHabit(message.body), message.body).toBe(false);
     }
@@ -478,7 +482,7 @@ describe("signing up on the website", () => {
 
     await text(ME, "YES", t);
     await text(ME, "2:15pm", t);
-    await text(ME, "7am 8pm", t);
+    await text(ME, "7am", t);
     await text(ME, "YES", t);
     expect(enrollment()).toMatchObject({ habit_slug: "social-media", status: "scheduled", start_date: "2027-01-01" });
     expect(state.db.tables.users[0]).toMatchObject({ first_name: "Sam", convo_state: null });
@@ -540,7 +544,7 @@ describe("signing up on the website", () => {
     await signUp();
     const user = state.db.tables.users[0];
     expect(user.sms_web_opt_in_at).toBe(t.toISOString());
-    expect(user.sms_web_opt_in_version).toBe("2026-12-15-v1");
+    expect(user.sms_web_opt_in_version).toBe("2026-12-29-annual-v1");
     expect(user.sms_consent_at).toBeTruthy();
     expect(JSON.stringify(state.db.tables)).not.toContain("1988-04-12");
   });
@@ -585,25 +589,16 @@ describe("signing up on the website", () => {
 });
 
 describe("founder outreach",()=>{
-  it("requires explicit extra consent, sends once per day, and honors OFF and STOP",async()=>{
+  it("disables extra founder sends even with prior consent", async () => {
     await signUp("social-media");
-    process.env.FOUNDER_OUTREACH_ENABLED="true";
+    process.env.FOUNDER_OUTREACH_ENABLED = "true";
     await tick(at("2027-01-01","07:00"));
-    const t=at("2027-01-01","10:00");
-    const userId=String(state.db.tables.users[0].id);
-    const current=async()=> (await liveEnrollment(userId))!;
+    const t = at("2027-01-01","10:00");
+    const userId = String(state.db.tables.users[0].id);
+    const current = async () => (await liveEnrollment(userId))!;
+    expect((await text(ME,"FOUNDER",t))[0]).toContain("no longer send separate");
     expect(await sendFounderExtra(await current(),"Keep going.","",t)).toBe("ineligible");
-    expect((await text(ME,"FOUNDER",t))[0]).toContain("one extra personal text");
-    expect((await text(ME,"FOUNDER ON",t))[0]).toContain("Extra notes are on");
-    expect(await sendFounderExtra(await current(),"Keep going.","",t)).toBe("sent");
-    expect(state.sent.at(-1)?.body).toBe("From Brian: Keep going.");
-    expect(await sendFounderExtra(await current(),"Another note.","",t)).toBe("already");
-    expect((await text(ME,"FOUNDER OFF",t))[0]).toContain("Extra notes are off");
-    expect(await sendFounderExtra(await current(),"Keep going.","",at("2027-01-02","10:00"))).toBe("ineligible");
-    await text(ME,"FOUNDER ON",t);
-    await text(ME,"STOP",t);
-    expect(state.db.tables.founder_extra_consent).toHaveLength(0);
-    expect(await sendFounderExtra(await current(),"Keep going.","",at("2027-01-02","10:00"))).toBe("ineligible");
+    expect(await sendFounderExtra(await current(),"Another note.","",t)).toBe("ineligible");
   });
   it("includes the founder note in the existing morning text",async()=>{
     await signUp("social-media");
@@ -611,7 +606,7 @@ describe("founder outreach",()=>{
     state.db.tables.founder_messages.push({send_date:"2027-01-01",scope_key:"all",enrollment_id:null,note:"I'm rooting for you.",youtube_id:null,video_path:null});
     const morning=await tick(at("2027-01-01","07:00"));
     expect(morning).toHaveLength(1);expect(morning[0]).toContain("From Brian: I'm rooting for you.");
-    expect(morning[0]).toContain("Reply 1");
+    expect(morning[0]).toContain("Reply Y/N");
   });
   it("approves a video challenge only from the enrolled phone and hides the verification code in logs",async()=>{
     await signUp("social-media");

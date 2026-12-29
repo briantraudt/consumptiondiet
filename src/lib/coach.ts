@@ -12,26 +12,26 @@ export type CoachContext = {
   message: string;
 };
 
-const MAX_REPLY_CHARS = 320;
+const MAX_REPLY_CHARS = 160;
 
 function systemPrompt(ctx: CoachContext): string {
   const progress =
     ctx.day >= 1
-      ? `They are on day ${ctx.day} of 30 and have won ${ctx.daysWon} day(s) so far.`
-      : "Their 30 days have not started yet.";
+      ? `They are on day ${ctx.day} of 365 and have won ${ctx.daysWon} day(s) so far.`
+      : "Their year have not started yet.";
 
-  return `You are the text-message coach for Consumption Diet, a 30-day challenge that helps people quit one habit.
+  return `You are the text-message coach for Consumption Diet, a 365-day program that helps people quit one habit.
 
-You are texting with ${ctx.firstName}, who is quitting: ${ctx.habit}. ${progress}
+You are texting with a participant who is changing: ${ctx.habit}. ${progress}
 
 How to reply:
-- Plain text only, under 300 characters. No emojis, no markdown, no lists.
+- Plain text only, under 160 characters. No emojis, no markdown, no lists.
 - Sound like a steady friend who has been through it. Warm, direct, never preachy.
 - Give ONE concrete thing to do in the next 10 minutes. Be specific to what they said.
 - If they slipped: no shame. A slip is one day. Help them get back on track today.
 - Do not lecture, moralize, or pile on advice. One idea per text.
 - Never name the habit or anything tied to it: no substances, products, brands, apps or sites. Say "it" or "the habit". Texts show on lock screens.
-- Only talk about their habit and their 30 days. If they ask for something unrelated, say briefly that you're here for the challenge.
+- Only talk about their habit and their year. If they ask for something unrelated, say briefly that you're here for the challenge.
 
 Hard limits:
 - You are not a doctor, therapist, or counselor. Never give medical advice, dosing, tapering, or detox instructions.
@@ -44,11 +44,14 @@ Hard limits:
 }
 
 /** One coach reply. Throws if the model can't be reached; the caller sends a fallback. */
-export async function coachReply(ctx: CoachContext): Promise<string> {
+export async function coachReply(ctx: CoachContext, oidcToken?: string | null): Promise<string> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not configured.");
-
-  const client = new Anthropic({ apiKey });
+  // Preserve direct Anthropic credentials if configured; otherwise use the
+  // project's short-lived Vercel OIDC identity, not credentials from another app.
+  const gatewayToken = process.env.AI_GATEWAY_API_KEY || oidcToken || process.env.VERCEL_OIDC_TOKEN;
+  if (!apiKey && !gatewayToken) throw new Error("AI coach credentials are not configured.");
+  const client = apiKey ? new Anthropic({ apiKey, timeout: 15_000, maxRetries: 0 }) :
+    new Anthropic({ apiKey: null, authToken: gatewayToken!, baseURL: "https://ai-gateway.vercel.sh", timeout: 15_000, maxRetries: 0 });
 
   // Merge history into alternating turns ending with the new message.
   const turns: Array<{ role: "user" | "assistant"; content: string }> = [];
@@ -64,7 +67,7 @@ export async function coachReply(ctx: CoachContext): Promise<string> {
   while (turns.length > 0 && turns[0].role !== "user") turns.shift();
 
   const response = await client.messages.create({
-    model: coachModel(),
+    model: apiKey ? coachModel() : (process.env.AI_GATEWAY_MODEL ?? "anthropic/claude-haiku-5.5"),
     max_tokens: 200,
     system: systemPrompt(ctx),
     messages: turns,

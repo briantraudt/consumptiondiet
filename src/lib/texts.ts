@@ -13,10 +13,10 @@ const SUPPORT_LINE = "SAMHSA National Helpline: 1-800-662-4357, free, 24/7.";
 export const texts = {
   // ---- signing up by text
   intro() {
-    return "Consumption Diet: To join the 30-day SMS challenge, opt in at https://www.consumptiondiet.com/start. About 2 msgs/day plus replies. Msg & data rates may apply. Reply STOP to cancel, HELP for help. consumptiondiet.com/terms";
+    return "Consumption Diet: To join the 365-day SMS program, opt in at https://www.consumptiondiet.com/start. 1 scheduled msg/day plus replies. Msg & data rates may apply. Reply STOP to cancel, HELP for help. consumptiondiet.com/terms";
   },
   webIntro(p: { firstName: string }) {
-    return `Consumption Diet: Hi ${p.firstName}, thanks for signing up. About 2 msgs/day plus replies. Msg & data rates may apply. Reply YES to continue, STOP to cancel, HELP for help. consumptiondiet.com/terms consumptiondiet.com/privacy`;
+    return `Consumption Diet: Hi ${p.firstName}, thanks for signing up. 1 scheduled msg/day plus replies. Msg & data rates may apply. Reply YES to continue, STOP to cancel, HELP for help. consumptiondiet.com/terms consumptiondiet.com/privacy`;
   },
   webConfirmAgain() {
     return "Consumption Diet: Reply YES to confirm this is your number and continue setup, or STOP to cancel.";
@@ -25,7 +25,7 @@ export const texts = {
     return "Consumption Diet: Your signup is in progress. Reply to the last setup question, or STOP to cancel.";
   },
   help() {
-    return "Consumption Diet help: hello@consumptiondiet.com. About 2 msgs/day plus replies; frequency varies. Msg & data rates may apply. Reply STOP to cancel.";
+    return "Consumption Diet help: hello@consumptiondiet.com. 1 scheduled msg/day plus replies; frequency varies. Msg & data rates may apply. Reply STOP to cancel.";
   },
   askHabitAgain() {
     return "I didn't catch that. In a few words, what's the one habit you want to quit?";
@@ -58,32 +58,38 @@ export const texts = {
     return "That challenge is for 21 and over. Reply with a different habit you want to quit.";
   },
   askTimes() {
-    return "When do you want your texts? Reply with a morning time and an evening check-in time, like: 7am 8pm. Want a later start? Add a date: 7am 8pm 1/5.";
+    return "When do you want your daily text? Reply with one time, like 7am or 8pm. Want a later start? Add a date: 7am 1/5.";
   },
   askTimesAgain() {
-    return "I need two times at least 2 hours apart: a morning text and an evening check-in. Like: 7am 8pm.";
+    return "Reply with one daily text time, like 7am or 8pm.";
   },
   consent(p: { morning: number; evening: number; startLabel: string; free: boolean }) {
     const price = p.free
-      ? "First 7 days free, then $31 once. No card needed now."
-      : "30 days is $31, paid by a secure link I'll send next.";
-    return `Morning text ${formatTime(p.morning)}, check-in ${formatTime(p.evening)}, starting ${p.startLabel}. Reply YES to agree to recurring texts from Consumption Diet and start. ${price}`;
+      ? "First 7 days free, then $12 once for the year. No card needed now."
+      : "365 days is $12, paid by a secure link I'll send next.";
+    return `Daily text at ${formatTime(p.morning)}, starting ${p.startLabel}. Reply YES to agree to recurring texts from Consumption Diet and start. ${price}`;
   },
   consentAgain() {
     return "Reply YES to start, or STOP to cancel. Nothing more is sent until you say YES.";
   },
   welcome(p: { startLabel: string; morning: number }) {
-    return `Consumption Diet: You're in. Day 1 comes ${p.startLabel} at ${formatTime(p.morning)}. About 2 msgs/day plus replies from your AI coach. Msg & data rates may apply. Text URGE or MENU. Reply STOP to cancel, HELP for help.`;
+    return `Consumption Diet: You're in. Day 1 comes ${p.startLabel} at ${formatTime(p.morning)}. 1 scheduled msg/day plus replies from your AI coach. Msg & data rates may apply. Text URGE or MENU. Reply STOP to cancel, HELP for help.`;
   },
   payFirst(p: { payUrl: string }) {
-    return `Consumption Diet: $31 for your 30 days: ${p.payUrl}. About 2 msgs/day plus replies. Msg & data rates may apply. Reply STOP to cancel, HELP for help.`;
+    return `Consumption Diet: $12 for your year: ${p.payUrl}. 1 scheduled msg/day plus replies. Msg & data rates may apply. Reply STOP to cancel, HELP for help.`;
   },
 
   // ---- the daily loop
   morning(p: { day: number; prompt: string; videoUrl: string | null; missedYesterday: boolean }) {
-    const missed = p.missedYesterday ? " Missed you last night." : "";
+    const prefix = `Day ${p.day}/${CHALLENGE_DAYS}: `;
+    const suffix = " Reply Y/N today.";
     const video = p.videoUrl ? ` Video: ${p.videoUrl}` : "";
-    return `Day ${p.day}/${CHALLENGE_DAYS}: ${p.prompt} Reply 1 if you're in.${missed}${video}`;
+    // Fit the normal daily reminder in one GSM-7 segment; never truncate a link.
+    const prompt = p.prompt;
+    if ((prefix + prompt + suffix + video).length <= 160) return prefix + prompt + suffix + video;
+    if (video && (prefix + "Keep going." + suffix + video).length <= 160) return prefix + "Keep going." + suffix + video;
+    if ((prefix + prompt + suffix).length <= 160) return prefix + prompt + suffix;
+    return prefix + "Choose one small action that supports your goal today." + suffix;
   },
   commitAck() {
     return "Locked in. Text URGE if it gets hard today.";
@@ -95,7 +101,7 @@ export const texts = {
     return `Day ${p.day}: Haven't heard from you in a few days. No judgment either way. How's it going? Reply Y, N, or tell me what's up.`;
   },
   win(p: { won: number; day: number }) {
-    return `Day won. That's ${p.won} of ${p.day}. See you in the morning.`;
+    return `Day won. That's ${p.won} of ${p.day}. See you tomorrow.`;
   },
   loss(p: { won: number; day: number }) {
     const wins = p.won === 1 ? "1 win" : `${p.won} wins`;
@@ -107,7 +113,7 @@ export const texts = {
     return `Sunday review: ${p.won} of ${p.day} days won so far. ${note} Keep going.`;
   },
   complete(p: { won: number; resultUrl: string }) {
-    return `30 days done. You won ${p.won} of ${CHALLENGE_DAYS}. Your result: ${p.resultUrl} Text BEGIN any time to take on another habit.`;
+    return `Day 365/365: You made it! Reply Y/N today. See your year: ${p.resultUrl}`;
   },
 
   // ---- command words
@@ -126,10 +132,10 @@ export const texts = {
     return `You're signed up. Day 1 comes ${p.startLabel} at ${formatTime(p.morning)}. Text URGE if you need help before then.`;
   },
   timeHelp() {
-    return "To change your text times, send TIME with a morning and evening time, like: TIME 6:30am 9pm";
+    return "To change your daily text time, send TIME with one time, like: TIME 6:30am";
   },
   timeSet(p: { morning: number; evening: number }) {
-    return `Done. Morning text at ${formatTime(p.morning)}, check-in at ${formatTime(p.evening)}.`;
+    return `Done. Daily text at ${formatTime(p.morning)}.`;
   },
   paused(p: { day: number }) {
     return `Paused. No texts for 7 days, and the days don't count against you. Day ${p.day} is saved. Text RESUME to come back sooner.`;
@@ -147,7 +153,7 @@ export const texts = {
     return "You're not paused. Your texts are running as usual.";
   },
   menu(founder = false) {
-    return "URGE: help right now. SLIP: log a slip. STATS: your progress. TIME 7am 8pm: change text times. PAUSE / RESUME: take a week off. PARTNER: add a partner. DELETE: erase your data." + (founder ? " FOUNDER: optional extra personal notes." : "");
+    return "URGE: help right now. SLIP: log a slip. STATS: your progress. TIME 7am: change daily text time. PAUSE / RESUME: take a week off. PARTNER: add a partner. DELETE: erase your data." + (founder ? " FOUNDER: info about personal notes." : "");
   },
   deleteConfirm() {
     return "This erases your account and everything you've sent, and it can't be undone. Reply DELETE again to confirm.";
@@ -158,13 +164,13 @@ export const texts = {
 
   // ---- payment
   freeWeekDone(p: { won: number; payUrl: string }) {
-    return `That's your free week: ${p.won} of 7 days won. Keep going for $31, about $1 a day: ${p.payUrl} Your progress is saved either way.`;
+    return `Day 7/365: Your free week ends today. Continue for $12 for the full year: ${p.payUrl} Reply Y/N today.`;
   },
   payReminder(p: { payUrl: string; day: number }) {
     return `Your free week has ended, so your texts are paused with day ${p.day} saved. Pick up where you left off any time: ${p.payUrl}`;
   },
   paid() {
-    return "Payment received. Thank you. You're set through day 30.";
+    return "Payment received. Thank you. You're set through day 365.";
   },
   paidResumed(p: { day: number; morning: number }) {
     return `Payment received. Thank you. Day ${p.day} comes tomorrow at ${formatTime(p.morning)}.`;
@@ -181,16 +187,16 @@ export const texts = {
     return "Forward my next text to one person you trust. They join by texting the code from their own phone.";
   },
   partnerForward(p: { code: string; number: string }) {
-    return `Join my Consumption Diet partner updates (18+): text PARTNER ${p.code} to ${p.number} to opt in. Up to 1 msg/day plus weekly summary. Msg & data rates may apply. Reply STOP to cancel, HELP for help. consumptiondiet.com/terms consumptiondiet.com/privacy`;
+    return `Join my Consumption Diet partner updates (18+): text PARTNER ${p.code} to ${p.number} to opt in. Up to 1 msg/week. Msg & data rates may apply. Reply STOP to cancel, HELP for help. consumptiondiet.com/terms consumptiondiet.com/privacy`;
   },
   partnerNoNumber() {
     return "Partner invites aren't switched on yet. Try again soon.";
   },
   partnerWelcome(p: { firstName: string }) {
-    return `Consumption Diet: you're now ${p.firstName}'s accountability partner. You'll get a text if they miss a day, plus a Sunday summary, up to 1 msg/day plus the weekly summary. Msg & data rates may apply. Reply STOP to cancel, HELP for help.`;
+    return `Consumption Diet: you're now ${p.firstName}'s accountability partner. You'll get a Sunday summary, up to 1 msg/week. Msg & data rates may apply. Reply STOP to cancel, HELP for help.`;
   },
   partnerJoined() {
-    return "Your partner is in. They'll hear from me if you miss a day, and on Sundays.";
+    return "Your partner is in. They'll receive a weekly summary.";
   },
   partnerCodeUnknown() {
     return "That partner code didn't match. Ask them to send you a new one.";
@@ -202,7 +208,7 @@ export const texts = {
     return "Done. Your partner won't get any more updates.";
   },
   partnerMissed(p: { firstName: string }) {
-    return `${p.firstName} had a hard day in their 30-day challenge. A quick text from you would help.`;
+    return `${p.firstName} had a hard day in their 365-day program. A quick text from you would help.`;
   },
   partnerNoCheckIn(p: { firstName: string }) {
     return `${p.firstName} didn't check in yesterday. A quick text from you would help.`;
@@ -228,7 +234,7 @@ export const texts = {
     return "You're unsubscribed from Consumption Diet and won't get more messages. Reply START to rejoin.";
   },
   explainer() {
-    return "This is Consumption Diet: a 30-day SMS challenge. Join at https://www.consumptiondiet.com/start. Reply STOP to opt out, HELP for help.";
+    return "This is Consumption Diet: a 365-day SMS program. Join at https://www.consumptiondiet.com/start. Reply STOP to opt out, HELP for help.";
   },
 };
 

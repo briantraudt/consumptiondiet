@@ -7,10 +7,10 @@ describe("founder encouragement", () => {
   it("preserves the ordinary morning text when there is no founder content", () => {
     expect(founderMorning(base)).toBe(texts.morning(base));
   });
-  it("labels real founder content and keeps the daily prompt and check-in instruction", () => {
+  it("labels real founder content and replaces the ordinary prompt and keeps the check-in instruction", () => {
     const body = founderMorning(base, { note: "I'm rooting for you.", youtube_id: "abcdefghijk" });
-    expect(body).toContain(base.prompt);
-    expect(body).toContain("Reply 1");
+    expect(body).not.toContain(base.prompt);
+    expect(body).toContain("Reply Y/N");
     expect(body).toContain("From Brian: I'm rooting for you.");
     expect(body).toContain("https://youtu.be/abcdefghijk");
   });
@@ -23,9 +23,9 @@ describe("founder encouragement", () => {
   });
   it("bounds the combined SMS length while retaining a daily action", () => {
     const body = founderMorning({ ...base, prompt: "x".repeat(175), missedYesterday: true, videoUrl: "https://www.consumptiondiet.com/watch" }, { note: "x".repeat(100), youtube_id: null });
-    expect(body.length).toBeLessThanOrEqual(306);
-    expect(body).toContain("Choose one small action");
-    expect(body).toContain("From Brian:");
+    expect(body.length).toBeLessThanOrEqual(160);
+    expect(body).toContain("Reply Y/N");
+    expect(body).toContain("Video:");
   });
   it("rejects sensitive notes, URLs and unsupported SMS characters", () => {
     for (const note of ["Avoid alcohol today.","https://example.com","hello\nthere","x".repeat(101),"hello 😀"]) expect(validFounderNote(note)).toBe(false);

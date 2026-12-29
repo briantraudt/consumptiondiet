@@ -56,3 +56,8 @@ jobs:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           cat supabase/migrations/20261215174111_sms_web_consent.sql tests/sms-consent-schema-assert.sql | docker exec -i "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres
+      - name: Verify annual prompt bounds
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          cat tests/annual-schema-setup.sql supabase/migrations/20261229173500_annual_program.sql tests/annual-schema-assert.sql | docker exec -i "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres
